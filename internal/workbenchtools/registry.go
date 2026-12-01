@@ -35,6 +35,18 @@ func NewRegistry(d *Deps) *Registry {
 	return r
 }
 
+// Has 注册表是否有该工具（含别名）。记忆类工具不在此表，仍走 harness。
+func (r *Registry) Has(name string) bool {
+	if r == nil {
+		return false
+	}
+	if alias, ok := toolAliases[name]; ok {
+		name = alias
+	}
+	_, ok := r.tools[name]
+	return ok
+}
+
 // ListDefs 返回全部工具定义（供 LLM）。
 func (r *Registry) ListDefs() []ToolDef {
 	return r.ListDefsFiltered(nil)
@@ -118,6 +130,9 @@ func (r *Registry) Invoke(ctx context.Context, name string, args json.RawMessage
 	}
 	// 统一规则：参数能解析到 SSH 主机 → 先打开/聚焦可见终端，再执行工具
 	ensureSSHTerminalStage(r.deps, name, args)
+	if denied, ok := guardEpisodeMandate(r.deps, name, args); ok {
+		return denied
+	}
 	started := time.Now()
 	res := t.Handler(ctx, r.deps, args)
 	if res.NeedsConfirm {
@@ -130,9 +145,13 @@ func (r *Registry) Invoke(ctx context.Context, name string, args json.RawMessage
 		RecordIntentCard(ctx, card)
 	}
 	// 教人信封：失败补 teach；里程碑成功补 suggestedSkill → Episode 入队（收口弹成长卡）
+	if res.NeedsChoice {
+		noteWaitingAnswer(r.deps, intent, "等待回答")
+	}
 	if !res.NeedsConfirm && !res.NeedsChoice {
 		res = AttachTeachEnvelope(ctx, name, args, res)
 		MaybeEmitSkillOfferWithArgs(r.deps, name, args, res)
+		observeEpisode(r.deps, name, args, res)
 	}
 	// 终态记账（待确认留给 AwaitConfirmAndExecute）
 	if !res.NeedsConfirm {
@@ -166,13 +185,15 @@ func (r *Registry) registerBuiltins() {
 	})
 	registerMCPCallLogTools(r)
 	registerProjectTools(r)
+	registerCursorQueueTools(r)
 	registerCursorStageRuleTool(r)
 	registerOpenProjectStageTool(r)
+	registerContextBillTool(r)
 	registerEpisodeTools(r)
 	registerCloudOpsTools(r)
 	r.add(ToolDef{
 		Name:        "get_workbench_context",
-		Description: "【首选·替代 Cursor Shell】工作台快照：连接/SSH/会话、打开中的终端列表（sessionId/hostId/totalLines，不含正文）；含 learningDigest（Skill 经验/已信任操作/未收口回合）、intentCards、taskRuns、mcpLogs、projects、memoryNotes。动手前先读 digest；问终端输出用 get_shell_output。",
+		Description: "工作台快照：连接、SSH、终端列表（无正文）与 learningDigest（含 version，未变传 sinceVersion）。终端输出用 get_shell_output。",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -187,6 +208,7 @@ func (r *Registry) registerBuiltins() {
 				"openTabsBrief":  map[string]interface{}{"type": "string", "description": "中栏打开标签摘要"},
 				"selectionBrief": map[string]interface{}{"type": "string", "description": "树/资源选中摘要"},
 				"noteId":         map[string]interface{}{"type": "string", "description": "当前打开的笔记 ID"},
+				"sinceVersion":   map[string]interface{}{"type": "string", "description": "已持有的 learningDigest.version；相同则不展开经验正文"},
 			},
 		},
 		Handler: toolGetWorkbenchContext,

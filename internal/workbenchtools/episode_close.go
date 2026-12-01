@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"WWorkbench/internal/skill/docfmt"
 	"WWorkbench/internal/workbench"
 )
 
@@ -38,19 +39,19 @@ func (g *MCPConfirmGate) EmitEpisodeClose(ep LearningEpisode) {
 		benefit = "本回合已有信任沉淀；可跳过或确认收口"
 	}
 	payload := map[string]interface{}{
-		"episodeId":   ep.ID,
-		"projectId":   ep.ProjectID,
-		"intent":      ep.Intent,
-		"skillPath":   ep.SkillPath,
-		"status":      ep.Status,
-		"choices":     choices,
-		"trustCount":  len(ep.TrustFingerprints),
+		"episodeId":    ep.ID,
+		"projectId":    ep.ProjectID,
+		"intent":       ep.Intent,
+		"skillPath":    ep.SkillPath,
+		"status":       ep.Status,
+		"choices":      choices,
+		"trustCount":   len(ep.TrustFingerprints),
 		"pendingCount": len(ep.PendingLessons),
-		"title":       "本回合可记住这些",
-		"benefit":     benefit,
-		"offerPrompt": "勾选要写进项目 Skill 的条目；跳过则本回合不沉淀经验。",
-		"restoreHint": "写错可在设置里撤销信任，或用 Skill 版本 pin/restore 回退。",
-		"at":          time.Now().UnixMilli(),
+		"title":        "本回合可记住这些",
+		"benefit":      benefit,
+		"offerPrompt":  "勾选要写进项目 Skill 的条目；跳过则本回合不沉淀经验。",
+		"restoreHint":  "写错可在设置里撤销信任，或用 Skill 版本 pin/restore 回退。",
+		"at":           time.Now().UnixMilli(),
 	}
 	g.emit("mcp:episode_close", payload)
 }
@@ -121,6 +122,11 @@ func MaybeQueueEpisodeLesson(d *Deps, tool string, args json.RawMessage, res Too
 	if d.Episodes.HasEquivalentPending(projectID, lessons) {
 		return
 	}
+	// 自进化：不入队、不弹成长卡；写入即提交目录版本（update_skill 写前+写后 pin）。
+	if skillSelfEvolve(d, skillPath) {
+		evolveSkillNow(d, skillPath, intent, lessons, tool)
+		return
+	}
 
 	human := humanizeLessonLabel(lessons, "lesson")
 	if prompt := strings.TrimSpace(sk.OfferPrompt); prompt != "" && !strings.Contains(prompt, "fingerprint") {
@@ -143,6 +149,74 @@ func MaybeQueueEpisodeLesson(d *Deps, tool string, args json.RawMessage, res Too
 	if shouldOffer {
 		OfferEpisodeClose(d, ep.ID, false)
 	}
+}
+
+// SummarizeSkill 项目「总结经验」：把未收口回合的经验一次交给 update_skill，然后收口。
+// 没有待写入的经验则跳过，不另开对话。
+func SummarizeSkill(d *Deps, name, projectID string) ToolResult {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Fail("name 不能为空")
+	}
+	if d == nil || d.Episodes == nil {
+		return Fail("回合账本未就绪")
+	}
+	var parts []string
+	var episodeIDs []string
+	for _, ep := range d.Episodes.ListOpen(strings.TrimSpace(projectID), 20) {
+		if ep.SkillPath != "" && !sameSkillRef(ep.SkillPath, name) {
+			continue
+		}
+		var got bool
+		for _, les := range ep.PendingLessons {
+			if text := strings.TrimSpace(les.Lessons); text != "" {
+				parts = append(parts, text)
+				got = true
+			}
+		}
+		if got {
+			episodeIDs = append(episodeIDs, ep.ID)
+		}
+	}
+	if len(parts) == 0 {
+		return OKData(map[string]interface{}{
+			"ok": true, "updated": false, "skipped": true,
+			"note": "没有待写入的经验",
+		})
+	}
+	res := UpdateSkillNow(d, UpdateSkillArgs{
+		Name:    name,
+		Intent:  "总结经验",
+		Lessons: strings.Join(parts, "\n\n"),
+	})
+	if !res.OK {
+		return res
+	}
+	var closed []string
+	for _, id := range episodeIDs {
+		if _, ok := d.Episodes.Close(id, nil, false); ok {
+			closed = append(closed, id)
+		}
+	}
+	var data map[string]interface{}
+	_ = json.Unmarshal(res.Data, &data)
+	if data == nil {
+		data = map[string]interface{}{"ok": true}
+	}
+	data["episodes"] = closed
+	return OKData(data)
+}
+
+func sameSkillRef(a, b string) bool {
+	trim := func(s string) string {
+		s = strings.TrimSpace(strings.ReplaceAll(s, "\\", "/"))
+		s = strings.Trim(s, "/")
+		s = strings.TrimSuffix(s, "/SKILL.md")
+		s = strings.TrimSuffix(s, "/skill.md")
+		return s
+	}
+	aa, bb := trim(a), trim(b)
+	return aa != "" && aa == bb
 }
 
 // CloseLearningEpisode 人审收口：选中 lessons 写入 Skill，回合标记 closed/skipped。
@@ -216,12 +290,12 @@ func CloseLearningEpisode(d *Deps, episodeID string, selectedIDs []string, skip 
 		d.MCPConfirm.EmitStage("episode", label, closed.Intent, skillPath, "episode_close")
 	}
 	return OKData(map[string]interface{}{
-		"ok":         true,
-		"episodeId":  closed.ID,
-		"status":     closed.Status,
-		"written":    written,
-		"skillPath":  skillPath,
-		"notes":      notes,
+		"ok":          true,
+		"episodeId":   closed.ID,
+		"status":      closed.Status,
+		"written":     written,
+		"skillPath":   skillPath,
+		"notes":       notes,
 		"pendingLeft": len(closed.PendingLessons),
 	})
 }
@@ -284,6 +358,41 @@ func toolCloseLearningEpisode(_ context.Context, d *Deps, raw json.RawMessage) T
 	}
 	_ = in.Intent
 	return CloseLearningEpisode(d, in.EpisodeID, in.SelectedIDs, in.Skip)
+}
+
+func skillSelfEvolve(d *Deps, skillPath string) bool {
+	if d == nil || d.Skills == nil || strings.TrimSpace(skillPath) == "" {
+		return false
+	}
+	pkg, err := d.Skills.Get(skillPath)
+	if err != nil {
+		return false
+	}
+	return docfmt.SelfEvolve(pkg.Content)
+}
+
+// evolveSkillNow 免询问写入经验。有实质变更时 update_skill 写前+写后各 pin 一版。
+func evolveSkillNow(d *Deps, skillPath, intent, lessons, tool string) {
+	res := UpdateSkillNow(d, UpdateSkillArgs{
+		Name:    skillPath,
+		Intent:  "自进化：" + firstNonEmpty(intent, tool),
+		Lessons: lessons,
+	})
+	if d == nil || d.MCPConfirm == nil {
+		return
+	}
+	label := "自进化写入失败"
+	if res.OK {
+		label = "已自进化并提交版本"
+		var out struct {
+			Skipped bool `json:"skipped"`
+		}
+		_ = json.Unmarshal(res.Data, &out)
+		if out.Skipped {
+			label = "自进化：经验已在，未再提交版本"
+		}
+	}
+	d.MCPConfirm.EmitStage("episode", label, intent, skillPath, tool)
 }
 
 func registerEpisodeTools(r *Registry) {

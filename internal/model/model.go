@@ -945,6 +945,35 @@ type WorkbenchProjectDO struct {
 	UpdatedAt int64                    `json:"updatedAt"`
 }
 
+// Cursor 出队任务状态。
+const (
+	CursorJobPending = "pending"
+	CursorJobRunning = "running"
+	CursorJobDone    = "done"
+	CursorJobFailed  = "failed"
+)
+
+// CursorJobDO 本机 Cursor 代发队列条目（Web/云端入队兼容形状）。
+type CursorJobDO struct {
+	ID           string   `json:"id"`
+	ProjectID    string   `json:"projectId,omitempty"`
+	LocalPath    string   `json:"localPath,omitempty"`
+	TranscriptID string   `json:"transcriptId,omitempty"`
+	Text         string   `json:"text"`
+	Intent       string   `json:"intent,omitempty"`
+	Status       string   `json:"status"`
+	WindowID     string   `json:"windowId,omitempty"`
+	ClickX       *float64 `json:"clickX,omitempty"`
+	ClickY       *float64 `json:"clickY,omitempty"`
+	Reply        string   `json:"reply,omitempty"`
+	Error        string   `json:"error,omitempty"`
+	Source       string   `json:"source,omitempty"` // local|web|cloud
+	CreatedAt    int64    `json:"createdAt"`
+	UpdatedAt    int64    `json:"updatedAt"`
+	StartedAt    int64    `json:"startedAt,omitempty"`
+	FinishedAt   int64    `json:"finishedAt,omitempty"`
+}
+
 // ProjectResourceSuggestionDO 智能配置给出的候选资源。
 type ProjectResourceSuggestionDO struct {
 	Kind          string `json:"kind"`
@@ -989,26 +1018,46 @@ type EnsureCursorStageRulesResultDO struct {
 
 // OpenWorkbenchProjectStageResultDO 打开项目可控舞台的编排结果。
 type OpenWorkbenchProjectStageResultDO struct {
-	Project            WorkbenchProjectDO  `json:"project"`
-	Created            bool                `json:"created"`
-	Source             string              `json:"source,omitempty"`
-	SSHHostIDs         []string            `json:"sshHostIds"`
-	SSHHostIDsOmitted  int                 `json:"sshHostIdsOmitted,omitempty"`
-	CursorStageRule    *CursorStageRuleDO  `json:"cursorStageRule,omitempty"`
-	CursorSync         *ProjectCursorSyncSummaryDO `json:"cursorSync,omitempty"`
-	LearningDigest     *LearningDigestDO   `json:"learningDigest,omitempty"`
-	Note               string              `json:"note,omitempty"`
+	Project           WorkbenchProjectDO          `json:"project"`
+	Created           bool                        `json:"created"`
+	Source            string                      `json:"source,omitempty"`
+	SSHHostIDs        []string                    `json:"sshHostIds"`
+	SSHHostIDsOmitted int                         `json:"sshHostIdsOmitted,omitempty"`
+	CursorStageRule   *CursorStageRuleDO          `json:"cursorStageRule,omitempty"`
+	CursorSync        *ProjectCursorSyncSummaryDO `json:"cursorSync,omitempty"`
+	LearningDigest    *LearningDigestDO           `json:"learningDigest,omitempty"`
+	Note              string                      `json:"note,omitempty"`
 }
 
 // LearningDigestDO 项目自学习前馈摘要（开场必读）。
+// Version 覆盖经验、信任、未收口回合与上下文账单里的钉约束。sinceVersion 命中时 Unchanged=true，不再展开正文。
 type LearningDigestDO struct {
 	ProjectID    string                   `json:"projectId"`
 	ProjectName  string                   `json:"projectName,omitempty"`
 	SkillPath    string                   `json:"skillPath,omitempty"`
+	Version      string                   `json:"version,omitempty"`
+	Unchanged    bool                     `json:"unchanged,omitempty"`
 	Lessons      []string                 `json:"lessons"`
 	TrustedOps   []string                 `json:"trustedOps"`
 	OpenEpisodes []LearningEpisodeBriefDO `json:"openEpisodes"`
+	Pins         []string                 `json:"pins,omitempty"`
+	Focus        string                   `json:"focus,omitempty"`
 	Note         string                   `json:"note,omitempty"`
+}
+
+// ContextBillItemDO 上下文账单一条：钉住的约束，或旁问（不进 digest）。
+type ContextBillItemDO struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+	At   int64  `json:"at"`
+}
+
+// ContextBillDO 项目上下文账单。Pins 进入 learningDigest；Asides 只给人看，不进模型前馈。
+type ContextBillDO struct {
+	ProjectID string              `json:"projectId"`
+	Focus     string              `json:"focus,omitempty"`
+	Pins      []ContextBillItemDO `json:"pins"`
+	Asides    []ContextBillItemDO `json:"asides"`
 }
 
 // LearningEpisodeBriefDO 未收口回合短摘要。
@@ -1018,6 +1067,23 @@ type LearningEpisodeBriefDO struct {
 	Status       string `json:"status"`
 	PendingCount int    `json:"pendingCount"`
 	HumanSummary string `json:"humanSummary,omitempty"`
+	Lane         string `json:"lane,omitempty"`
+	LaneReason   string `json:"laneReason,omitempty"`
+}
+
+// TaskBoardItemDO 任务板一行。人在这里看等待回答、等待审查、受阻，并决定是否继续。
+type TaskBoardItemDO struct {
+	ID           string   `json:"id"`
+	ProjectID    string   `json:"projectId,omitempty"`
+	Intent       string   `json:"intent,omitempty"`
+	Lane         string   `json:"lane"`
+	LaneLabel    string   `json:"laneLabel"`
+	Reason       string   `json:"reason,omitempty"`
+	Watchdog     string   `json:"watchdog,omitempty"`
+	SessionIDs   []string `json:"sessionIds,omitempty"`
+	Mandate      string   `json:"mandate,omitempty"`
+	PendingCount int      `json:"pendingCount"`
+	OutputAt     int64    `json:"outputAt,omitempty"`
 }
 
 // ProjectCursorSyncSummaryDO 打开舞台时 Cursor 对话同步摘要（失败不阻断开舞台）。
@@ -1348,16 +1414,41 @@ type AgentSettingsSaveDO struct {
 
 // MCPStatusDO MCP HTTP 运行时状态（给设置页展示）。
 type MCPStatusDO struct {
-	Enabled       bool   `json:"enabled"`
-	Configured    bool   `json:"configured"` // 设置里是否开启
-	Addr          string `json:"addr"`
-	ListenAddr    string `json:"listenAddr"`
-	MCPURL        string `json:"mcpUrl"`
-	WorkbenchURL  string `json:"workbenchUrl"`
-	HealthURL     string `json:"healthUrl"`
-	AuthToken     string `json:"authToken,omitempty"`     // Bearer token（本机设置页复制用）
-	CursorSnippet string `json:"cursorSnippet,omitempty"` // 可直接粘贴的 mcp.json 片段
+	Enabled            bool   `json:"enabled"`
+	Configured         bool   `json:"configured"` // 设置里是否开启
+	Addr               string `json:"addr"`
+	ListenAddr         string `json:"listenAddr"`
+	MCPURL             string `json:"mcpUrl"`
+	WorkbenchURL       string `json:"workbenchUrl"`
+	HealthURL          string `json:"healthUrl"`
+	CursorQueueURL     string `json:"cursorQueueUrl,omitempty"`     // 本机 Web 入队壳（?token=MCP）
+	CursorQueueHomeURL string `json:"cursorQueueHomeUrl,omitempty"` // 公网入队（wwb-home，?token=账号）
+	HomeAccessToken    string `json:"homeAccessToken,omitempty"`    // 账号令牌（拼公网入队链接）
+	AuthToken          string `json:"authToken,omitempty"`          // Bearer token（本机设置页复制用）
+	CursorSnippet      string `json:"cursorSnippet,omitempty"`      // 可直接粘贴的 mcp.json 片段
+	Error              string `json:"error,omitempty"`
+}
+
+// CursorCloudStatusDO 云出队（Redis Streams）状态。
+type CursorCloudStatusDO struct {
+	Mode          string `json:"mode"` // local|redis
+	RedisURL      string `json:"redisUrl,omitempty"`
+	Connected     bool   `json:"connected"`
+	WorkerEnabled bool   `json:"workerEnabled"`
+	WorkerRunning bool   `json:"workerRunning"`
+	Stream        string `json:"stream,omitempty"`
+	Group         string `json:"group,omitempty"`
+	DeviceID      string `json:"deviceId,omitempty"`
 	Error         string `json:"error,omitempty"`
+}
+
+// CursorCloudConfigSaveDO 保存云出队配置。
+type CursorCloudConfigSaveDO struct {
+	RedisURL      string `json:"redisUrl"`
+	WorkerEnabled bool   `json:"workerEnabled"`
+	Stream        string `json:"stream"`
+	Group         string `json:"group"`
+	ClearRedis    bool   `json:"clearRedis,omitempty"`
 }
 
 // MCPConfigSaveDO 保存 MCP 开关与监听地址。
@@ -1497,14 +1588,29 @@ type AgentChoiceAnswerDO struct {
 	Text      string   `json:"text,omitempty"`
 }
 
+// FileDiffLine 对话框里的一行对照。kind=eq|add|del|skip。
+type FileDiffLine struct {
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
+// FileDiff 单文件变更，供对话框按行着色。
+type FileDiff struct {
+	Path  string         `json:"path"`
+	Add   int            `json:"add"`
+	Del   int            `json:"del"`
+	Lines []FileDiffLine `json:"lines,omitempty"`
+}
+
 // AgentMessageToolDO 挂在 assistant 气泡下的可折叠工具调用。
 type AgentMessageToolDO struct {
-	ID      string             `json:"id,omitempty"`
-	Name    string             `json:"name"`
-	Args    string             `json:"args,omitempty"`
-	Status  string             `json:"status,omitempty"` // ok|error|denied|need_confirm|running
-	Summary string             `json:"summary,omitempty"`
-	Images  []AgentChatImageDO `json:"images,omitempty"` // 截图类工具自动附图预览
+	ID       string             `json:"id,omitempty"`
+	Name     string             `json:"name"`
+	Args     string             `json:"args,omitempty"`
+	Status   string             `json:"status,omitempty"` // ok|error|denied|need_confirm|running
+	Summary  string             `json:"summary,omitempty"`
+	Images   []AgentChatImageDO `json:"images,omitempty"` // 截图类工具自动附图预览
+	FileDiff *FileDiff          `json:"fileDiff,omitempty"`
 }
 
 // AgentMessageDO 对话消息。

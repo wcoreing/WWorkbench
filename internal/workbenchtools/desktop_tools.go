@@ -159,6 +159,26 @@ func registerDesktopTools(r *Registry) {
 		Handler: toolDesktopAct,
 	})
 	r.add(ToolDef{
+		Name: workbench.CapDesktopRun,
+		Description: "桌面宏：一次往返按序执行多步 desktop_act（对照 browser_run）。" +
+			"顶层传 app（必填）与可选 windowId；steps 里可省略同名字段。" +
+			"典型：mouse_click → clipboard_set → press cmd+v headed → press return headed。" +
+			"最多 12 步；禁止 force；须「操作」授权；询问关时免逐步弹窗。" +
+			"任一步失败即停并返回已完成步。",
+		Parameters: object([]string{"app", "steps"}, map[string]interface{}{
+			"app":      appProp,
+			"windowId": windowProp,
+			"steps": map[string]interface{}{
+				"type":        "array",
+				"description": "每项同 desktop_act：action 及 keys/text/x/y/headed/ref…",
+				"items":       map[string]interface{}{"type": "object"},
+			},
+			"session": str("任务名，默认当前任务"),
+			"intent":  intentProp(),
+		}),
+		Handler: toolDesktopRun,
+	})
+	r.add(ToolDef{
 		Name:        workbench.CapDesktopLaunch,
 		Description: "启动应用并等它呈现窗口（已在运行则带到前台）。需要该应用的「操作」授权；应用会出现在用户面前。",
 		Parameters: object([]string{"app"}, map[string]interface{}{

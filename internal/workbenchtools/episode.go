@@ -48,6 +48,28 @@ type LearningEpisode struct {
 	UpdatedAt         int64                  `json:"updatedAt"`
 	ClosedAt          int64                  `json:"closedAt,omitempty"`
 	OfferedAt         int64                  `json:"offeredAt,omitempty"`
+	// 任务板。Lane：running 执行中 / answer 等待回答 / review 等待审查 / blocked 看门狗。
+	Lane       string         `json:"lane,omitempty"`
+	LaneReason string         `json:"laneReason,omitempty"`
+	Sessions   []EpisodeBind  `json:"sessions,omitempty"`
+	Mandate    EpisodeMandate `json:"mandate,omitempty"`
+	Watchdog   string         `json:"watchdog,omitempty"`
+	OutputAt   int64          `json:"outputAt,omitempty"`
+}
+
+// EpisodeBind 任务订阅的可见终端。新输出只沿这个会话回来，不扩大 Mandate。
+type EpisodeBind struct {
+	SessionID string `json:"sessionId"`
+	HostID    string `json:"hostId,omitempty"`
+	UpdatedAt int64  `json:"updatedAt,omitempty"`
+}
+
+// EpisodeMandate 本任务的授权范围。定下之后，新的主机、目录或写操作不会自动加进去。
+type EpisodeMandate struct {
+	HostIDs  []string `json:"hostIds,omitempty"`
+	Paths    []string `json:"paths,omitempty"`
+	Writable bool     `json:"writable,omitempty"`
+	Sealed   bool     `json:"sealed,omitempty"`
 }
 
 // LearningEpisodeBook 内存 + app_settings 持久化。
@@ -231,6 +253,10 @@ func (b *LearningEpisodeBook) AppendLesson(projectID, intent, skillPath string, 
 		}
 		b.items[i].PendingLessons = append(b.items[i].PendingLessons, lesson)
 		b.items[i].UpdatedAt = time.Now().UnixMilli()
+		if b.items[i].Lane == "" || b.items[i].Lane == laneRunning {
+			b.items[i].Lane = laneReview
+			b.items[i].LaneReason = "有待审查的经验"
+		}
 		if b.items[i].Status == episodeStatusOffered {
 			b.items[i].Status = episodeStatusOpen // 新条目到来，允许再次收口
 			b.items[i].OfferedAt = 0

@@ -11,6 +11,7 @@ import { StatusBar } from './StatusBar'
 import { AgentPanel } from '../features/agent/AgentPanel'
 import {
   subscribeAgentUiActions,
+  subscribeCursorJobConsume,
   subscribeMcpConfirm,
   subscribeMcpEpisodeClose,
   subscribeMcpSkillOffer,
@@ -61,6 +62,7 @@ export function AppShell() {
   }, [])
 
   useEffect(() => subscribeAgentUiActions(), [])
+  useEffect(() => subscribeCursorJobConsume(), [])
   useEffect(() => subscribeMcpConfirm(), [])
   useEffect(() => subscribeMcpStage(), [])
   useEffect(() => subscribeMcpSkillOffer(), [])

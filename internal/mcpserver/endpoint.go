@@ -147,6 +147,14 @@ func (e *Endpoint) HealthURL() string {
 	return e.baseURL + "/health"
 }
 
+// CursorQueueURL Web 入队壳（需 ?token= 或 Bearer）。
+func (e *Endpoint) CursorQueueURL() string {
+	if e == nil {
+		return ""
+	}
+	return e.baseURL + "/cursor-queue"
+}
+
 // Stop 关闭监听。优先优雅 Shutdown；超时或失败后 Close，保证端口立刻可被热重启占用。
 func (e *Endpoint) Stop(ctx context.Context) error {
 	if e == nil || e.srv == nil {

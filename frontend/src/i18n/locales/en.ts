@@ -56,6 +56,10 @@ export const en: MessageTree = {
       'I have not opened a terminal yet. Tell me when to use local shell vs add SSH, and what to ask you after connecting.',
     starterWhatOpen: 'What am I looking at?',
     starterWhatOpenMsg: 'From the current workbench focus, say what I’m looking at and the single best next step.',
+    starterCursorSend: 'Send to Cursor',
+    starterCursorSendHint: 'Mount 运维/Cursor 代发 · front, screenshot, click composer, paste',
+    starterCursorSendMsg:
+      'Follow skill 「运维/Cursor 代发」: get_skill, offer_choices for the text only, activate Cursor, desktop_screenshot the main window, agent_chat for the bottom-right input, mouse_click then paste + headed Return, verify by screenshot. Do not ask me to pick among windows. Do not use browser_*. Do not run Swift by default.',
     starterWechatSend: 'Send to WeChat File Transfer',
     starterWechatSendHint: 'Mount WeChat skill · sidebar Agent via desktop headed',
     starterWechatSendMsg:
@@ -63,9 +67,9 @@ export const en: MessageTree = {
     starterProjectRound: 'Ask agent to review project',
     starterProjectRoundMsg:
       'Using the current project focus: check bound assets and say what to inspect first. Do not change the machine silently — wait for my confirm on writes.',
-    starterProjectDistill: 'Summarize learnings into project Skill',
+    starterProjectDistill: 'Tidy project Skill',
     starterProjectDistillMsg:
-      'Summarize stable steps and pitfalls; update_skill(name=项目/{project}, lessons=…) is enough (steps optional). Do not call distill_skill or switch to Tasks. Never under 工作流/. Do not only edit log.',
+      'This project Skill needs a tidy. get_skill(skill=项目/{project}) first, decide which lines are duplicate, stale, or solved, then call update_skill once (name=项目/{project}, resolve=text to delete, lessons=what still holds, intent=整理 Skill). Omit resolve when nothing should be deleted. Skip when nothing changed. Do not show process notes, do not ask the human to check items, do not restate the lessons. The chat file block shows the change; do not paste the diff in the reply. If nothing changed, say it was skipped. Do not run git yourself. Do not call distill_skill or switch to Tasks. Never under 工作流/.',
     draftSessionEnded:
       'This terminal session ended. First terminal_reconnect (keep history), then get_shell_output for the last lines, explain likely causes and next steps.',
     draftConnectFailed:
@@ -171,6 +175,18 @@ export const en: MessageTree = {
     settingsSaved: 'AI settings saved',
     newThread: 'New chat',
     history: 'History',
+    contextBill: 'Context',
+    contextBillPlaceholder: 'A constraint, an aside, or the current focus',
+    contextBillPin: 'Pin',
+    contextBillAside: 'Aside',
+    contextBillFocus: 'Set focus',
+    contextBillClear: 'Clear focus',
+    contextBillEmpty: 'Nothing pinned. Pins enter the next digest; asides stay on this bill.',
+    contextBillNoProject: 'Open a project before writing the bill.',
+    taskBoard: 'Tasks',
+    taskBoardEmpty: 'No open task. One appears after work that carries an intent.',
+    taskBoardContinue: 'Continue',
+    taskBoardOutput: 'New output',
     noHistory: 'No past conversations',
     untitledThread: 'Untitled chat',
     apiBase: 'API base URL',
@@ -213,6 +229,18 @@ export const en: MessageTree = {
     mcpHealth: 'Channel',
     mcpHealthOn: 'Listening on {addr}',
     mcpHealthOff: 'Not listening (check MCP toggle or port)',
+    mcpCursorQueue: 'Cursor web queue',
+    mcpCursorQueueHint: 'Prefers the public wwb-home link (same as account sync). Phone enqueue → Mac Drain claims → Agent + Cursor-send Skill. Falls back to local MCP if not signed in.',
+    mcpCursorQueueCopy: 'Copy queue link',
+    mcpCursorQueueOpen: 'Open queue page',
+    cursorCloud: 'Cloud queue · Redis / local Drain',
+    cursorCloudHint: 'WWB queue: background Agent + Skill (sidebar closed). Optional Redis Streams as cloud SSOT; without Redis the Drain polls local SQLite.',
+    cursorCloudStatus: 'mode {{mode}} · Worker {{worker}}',
+    cursorCloudWorkerOn: 'running',
+    cursorCloudWorkerOff: 'stopped',
+    cursorCloudWorkerEnable: 'Enable Mac Drain (background Agent+Skill, no sidebar)',
+    cursorCloudSave: 'Save cloud queue',
+    cursorCloudSaving: 'Saving…',
     mcpStageRule: 'Cursor stage-first rule',
     mcpStageRuleHint:
       'Writes .cursor/rules/wworkbench-stage.mdc (alwaysApply) so external Agents prefer this MCP.',
@@ -537,8 +565,9 @@ export const en: MessageTree = {
     updateSkillAgentPrompt:
       'Exploration for this task can be closed. Self-learn and update task skill “{name}”:\n' +
       '1. Read exploration log {log}; get_skill(skill=工作流/{name}) for current SKILL.md first\n' +
-      '2. Distill a stable reusable path (explore first, then decide — do not paste the log step-by-step)\n' +
-      '3. Call update_skill(name=工作流/{name}) to write SKILL.md; this is task-root distill — do not write under 项目/\n' +
+      '2. Keep the path that still works; prepare the original text of solved problems for deletion (do not paste the log step-by-step)\n' +
+      '3. Call update_skill once (name=工作流/{name}, resolve=text of solved problems, lessons=still-valid practice, intent=总结经验). Same logic as the tool: delete solved entries, then append what still holds. Omit resolve when nothing is solved. Task-root only — do not write under 项目/\n' +
+      '4. The chat file block shows the change. Do not paste the diff or restate process notes. If nothing changed, say it was skipped. Do not run git yourself.\n' +
       'runId={runId}; title={title}',
     distillOk: 'Updated skill “{name}” ({count} steps)',
     skillOk: 'Updated skill “{skill}”',
@@ -628,17 +657,18 @@ export const en: MessageTree = {
     startRoundHanded: 'Handed project review to the agent',
     startRoundMsg:
       'Project “{name}” (path={path}, {links} pins). Check bound host/DB/log context and say in 1–2 sentences what to inspect next. Do not change the machine silently — explain write ops and wait for my confirm.',
-    distill: 'Summarize learnings',
-    distillHanded: 'Handed summarize-learnings to the agent',
+    distill: 'Tidy',
+    distillHanded: 'Handed the tidy to the agent; the result is a git diff',
     distillMsg:
-      'Summarize learnings for project “{name}”: stable steps and pitfalls. Skill dir={skillDir} (entry {skillPath}). {skillHint}. Must update_skill(name={skillDir}, lessons=…); steps optional. Do not call distill_skill / list_task_runs or switch to Tasks. Never land under 工作流/. Do not only edit log. Optionally pin skill:{skillPath} into project links.',
+      'Project “{name}” Skill needs a tidy. Dir={skillDir} (entry {skillPath}). {skillHint}. get_skill first, decide which lines are duplicate, stale, or solved, then call update_skill once (name={skillDir}, resolve=text to delete, lessons=what still holds, intent=整理 Skill). Omit resolve when nothing should be deleted. Skip when nothing changed. Do not show process notes, do not ask the human to check items, do not restate the lessons. The chat file block shows the change; do not paste the diff in the reply. If nothing changed, say it was skipped. Do not run git yourself. Do not call distill_skill. Never land under 工作流/.',
+    distillHasSkillHint: 'A Skill is already pinned; tidy the current text',
     distillNoSkillHint:
-      'No pinned Skill yet: create with update_skill(name={skillDir}, lessons=…) under the project folder (no short name — that defaults to the task root; steps not required)',
+      'No pinned Skill yet: get_skill to confirm it is missing. If it is empty, one update_skill(name={skillDir}, lessons=…) under the project folder (no short name) and say there is no diff',
     openNotes: 'Open project notes',
     quickJump: 'Quick jump',
     guide1: 'Smart-configure or pin SSH / DB / logs',
     guide2: 'In the agent, pick “Ask agent to review project”, then confirm before writes',
-    guide3: 'After it works, use “Summarize learnings” to write back the Skill',
+    guide3: 'When the Skill feels messy, use Tidy and read only the git diff',
     links: 'Resources',
     linksHint: 'Click the name or Open on the right.',
     linksEmpty: 'No resources pinned yet',
@@ -1995,6 +2025,8 @@ export const en: MessageTree = {
     derivedSource: 'Source',
     derivedStale: 'Source updated',
     generatePage: 'Generate',
+    generatePageConfirmTitle: 'Generate page',
+    generatePageConfirmMsg: 'Hand “{name}” to the sidebar agent to write the page from the account view skill. An existing view project will be rewritten.',
     generatingPage: 'Generating',
     generatePageHint: 'Hand this note to the sidebar agent to write the page from the account view skill',
     generatePageHanded: 'Handed to the sidebar. The skill will write the page',
@@ -2030,12 +2062,18 @@ export const en: MessageTree = {
     projectLocalSaved: 'Local directory bound: {path}',
     projectBindingSaved: 'Project path binding saved',
     ideTitle: 'Docs',
+    selfEvolve: 'Self-evolve',
+    selfEvolveOn: 'Self-evolve on: lessons write and pin a version without asking',
+    selfEvolveOff: 'Self-evolve off: lessons still go through the growth card',
     idePickFile: 'Open a file on the left to edit',
     dirVersions: 'Versions',
     dirVersionsDisabled: 'Versioning is off for this folder. Enable to create and restore versions.',
     dirVersionsEmpty: 'No versions yet. Save edits, then Create version.',
     dirVersionWorking: 'Folder differs from the current version',
     dirVersionHead: 'Current',
+    fileDiffEmpty: 'Same as the current file',
+    fileDiffPick: 'Pick a version to see this file against the current text',
+    fileDiffOf: 'This file since this version',
     dirVersionEnable: 'Enable',
     dirVersionEnableHint: 'Enable folder versioning (document library)',
     dirVersionCreate: 'Create version',

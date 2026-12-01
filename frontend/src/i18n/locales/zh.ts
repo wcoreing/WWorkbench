@@ -54,6 +54,10 @@ export const zh: MessageTree = {
     starterOpenTerminalMsg: '我还没打开终端。请告诉我：本机 Shell 和添加 SSH 分别适合什么场景，以及连上后第一句该怎么问你。',
     starterWhatOpen: '工作台现在在看什么？',
     starterWhatOpenMsg: '根据当前工作台焦点，说明我正在看什么，以及接下来最值得做的一步。',
+    starterCursorSend: '发一条到 Cursor',
+    starterCursorSendHint: '挂载「运维/Cursor 代发」· 置前截图点输入框粘贴回车',
+    starterCursorSendMsg:
+      '请按技能「运维/Cursor 代发」：先 get_skill，offer_choices 只确认正文；然后激活 Cursor，desktop_screenshot 截主窗，agent_chat 标右下角输入框，mouse_click 后粘贴并 headed 回车，再截图验收。不要列窗口让我选，不要用 browser_*，默认不要跑 Swift。',
     starterWechatSend: '发一条到文件传输助手',
     starterWechatSendHint: '挂载微信 Skill · 侧栏 Agent 用 desktop headed',
     starterWechatSendMsg:
@@ -62,9 +66,9 @@ export const zh: MessageTree = {
     starterProjectRound: '请助手看当前项目',
     starterProjectRoundMsg:
       '按当前项目焦点：核对已绑定资源，说明最该先查什么；不要静默改机，写操作等我确认。',
-    starterProjectDistill: '总结经验到项目 Skill',
+    starterProjectDistill: '整理项目 Skill',
     starterProjectDistillMsg:
-      '总结本项目稳定步骤与踩坑；update_skill(name=项目/{项目名}, lessons=…) 即可（可无 steps）；禁止 distill_skill / 切任务页；禁止进工作流/；禁止只改 log。',
+      '这个项目的 Skill 需要整理。先 get_skill(skill=项目/{项目名})，由你判断重复、过时、已解决的条目，再只调用一次 update_skill(name=项目/{项目名}, resolve=要删除的原文, lessons=整理后仍保留的做法, intent=整理 Skill)。没有要删的就省略 resolve；无实质变更则跳过。不要展示过程经验，不要请人勾选，不要复述条目。变更由对话框的文件块展示，正文不要再贴 diff；没有变更就说明已跳过。禁止自己执行 git，禁止 distill_skill / 切任务页，禁止进工作流/。',
     draftSessionEnded:
       '当前终端会话已结束。请先 terminal_reconnect 重连（保留历史），再用 get_shell_output 看断开前的输出，说明可能原因与下一步。',
     draftConnectFailed:
@@ -169,6 +173,18 @@ export const zh: MessageTree = {
     settingsSaved: 'AI 设置已保存',
     newThread: '新对话',
     history: '历史',
+    contextBill: '上下文',
+    contextBillPlaceholder: '一句约束、旁问，或当前焦点',
+    contextBillPin: '钉住',
+    contextBillAside: '旁问',
+    contextBillFocus: '设为焦点',
+    contextBillClear: '清焦点',
+    contextBillEmpty: '还没有钉住的约束。钉住的会进入下一轮前馈；旁问只留在这里。',
+    contextBillNoProject: '先打开一个项目，账单才有地方写。',
+    taskBoard: '任务',
+    taskBoardEmpty: '没有进行中的任务。动手并带上意图后，会出现在这里。',
+    taskBoardContinue: '继续',
+    taskBoardOutput: '有新输出',
     noHistory: '暂无历史对话',
     untitledThread: '未命名对话',
     apiBase: 'API 地址',
@@ -210,6 +226,18 @@ export const zh: MessageTree = {
     mcpHealth: '通道状态',
     mcpHealthOn: '已监听 {addr}',
     mcpHealthOff: '未监听（检查 MCP 开关或端口占用）',
+    mcpCursorQueue: 'Cursor Web 出队',
+    mcpCursorQueueHint: '优先公网链接（wwb-home，同同步资料）。手机投递后本机 Drain 认领并跑 Agent +「Cursor 代发」Skill。未登录账号时显示本机 MCP 链接。',
+    mcpCursorQueueCopy: '复制入队链接',
+    mcpCursorQueueOpen: '打开入队页',
+    cursorCloud: '云出队 · Redis / 本机 Drain',
+    cursorCloudHint: 'WWB 消费队列：后台 Agent + Skill（不弹侧栏）。可选 Redis Streams 作云真源；未配 Redis 时 Drain 轮询本机 SQLite。',
+    cursorCloudStatus: '模式 {{mode}} · Worker {{worker}}',
+    cursorCloudWorkerOn: '运行中',
+    cursorCloudWorkerOff: '未运行',
+    cursorCloudWorkerEnable: '启用本机 Drain（后台 Agent+Skill，不弹侧栏）',
+    cursorCloudSave: '保存云出队',
+    cursorCloudSaving: '保存中…',
     mcpStageRule: 'Cursor 舞台优先规则',
     mcpStageRuleHint:
       '向各项目写入 .cursor/rules/wworkbench-stage.mdc（alwaysApply），迫使外置 Agent 优先走本 MCP。',
@@ -531,8 +559,9 @@ export const zh: MessageTree = {
     updateSkillAgentPrompt:
       '本任务探索已结束（或可收口）。请做自学习收口，更新任务 Skill「{name}」：\n' +
       '1. 阅读探索记录 {log}；先 get_skill(skill=工作流/{name}) 读当前 SKILL.md\n' +
-      '2. 归纳稳定可复用路径与经验（先探索再确定；不要机械逐步贴 log）\n' +
-      '3. 用 update_skill(name=工作流/{name}) 写回同目录 SKILL.md；此为任务区收口，不要写到项目/\n' +
+      '2. 归纳仍然有效的路径；已经解决的问题准备用原文删掉（不要机械逐步贴 log）\n' +
+      '3. 只调用一次 update_skill(name=工作流/{name}, resolve=已解决的问题原文, lessons=仍然有效的做法, intent=总结经验)。与工具同一逻辑：先删已解决的条目，再追加仍有效的经验；没有旧问题则省略 resolve。此为任务区收口，不要写到项目/\n' +
+      '4. 变更由对话框的文件块展示，正文不要再贴 diff，不要复述过程经验。没有变更就说明已跳过。禁止自己执行 git。\n' +
       'runId={runId}；标题={title}',
     distillOk: '已更新 Skill「{name}」（{count} 步）',
     skillOk: '已更新技能「{skill}」',
@@ -622,16 +651,17 @@ export const zh: MessageTree = {
     startRoundHanded: '已交给助手查看项目',
     startRoundMsg:
       '当前项目「{name}」（path={path}，已钉 {links} 个资源）。请先核对已绑定主机/库/日志上下文，用一两句话说明现在最该查什么；不要静默改机，需要写操作先说明再等我确认。',
-    distill: '总结经验',
-    distillHanded: '已交给助手总结经验',
+    distill: '整理',
+    distillHanded: '已交给助手整理，完成后只看 git diff',
     distillMsg:
-      '项目「{name}」总结经验：归纳稳定步骤与踩坑。Skill 归属目录={skillDir}（入口 {skillPath}）。{skillHint}。必须 update_skill(name={skillDir}, lessons=…)，可无 steps；禁止 distill_skill / list_task_runs / 切任务页；禁止落到工作流/；禁止只改 log。完成后可把 skill:{skillPath} 钉进项目 links。',
-    distillNoSkillHint: '尚无已钉 Skill：请用 update_skill(name={skillDir}, lessons=…) 在项目目录首创 SKILL.md（不要用短名，短名会进任务区；无需 steps）',
+      '项目「{name}」的 Skill 需要整理。归属目录={skillDir}（入口 {skillPath}）。{skillHint}。先 get_skill，由你判断重复、过时、已解决的条目，只调用一次 update_skill(name={skillDir}, resolve=要删除的原文, lessons=整理后仍保留的做法, intent=整理 Skill)。没有要删的就省略 resolve；无实质变更则跳过。不要展示过程经验，不要请人勾选，不要复述条目。变更由对话框的文件块展示，正文不要再贴 diff；没有变更就说明已跳过。禁止自己执行 git，禁止 distill_skill，禁止落到工作流/。',
+    distillHasSkillHint: '已钉 Skill，直接整理现有正文',
+    distillNoSkillHint: '尚无已钉 Skill：先 get_skill 确认没有正文；若确实为空，用一次 update_skill(name={skillDir}, lessons=…) 在项目目录首创（不要用短名），回复说明没有 diff',
     openNotes: '打开项目笔记',
     quickJump: '快捷跳转',
     guide1: '智能配置或手动钉入 SSH / 库 / 日志',
     guide2: '在助手里选「请助手看当前项目」，核对上下文后再动手',
-    guide3: '跑通后用「总结经验」写回 Skill，下次少想',
+    guide3: '觉得 Skill 乱时点「整理」，只看这次的 git diff',
     links: '资源',
     linksHint: '点名称或右侧「打开」。',
     linksEmpty: '还没钉资源',
@@ -2004,6 +2034,8 @@ export const zh: MessageTree = {
     derivedSource: '来源',
     derivedStale: '源已更新',
     generatePage: '生成',
+    generatePageConfirmTitle: '生成页面',
+    generatePageConfirmMsg: '把「{name}」交给侧栏 Agent，按账号 HTML 视图技能写页面。已有 view 工程会被改写。',
     generatingPage: '生成中',
     generatePageHint: '交给侧栏 Agent，按账号 HTML 视图技能写这篇笔记的页面',
     generatePageHanded: '已交给侧栏，按技能写页面',
@@ -2039,12 +2071,18 @@ export const zh: MessageTree = {
     projectLocalSaved: '已绑定本地目录：{path}',
     projectBindingSaved: '已保存项目目录绑定',
     ideTitle: '文档',
+    selfEvolve: '自进化',
+    selfEvolveOn: '自进化已开：经验直接写入并提交版本',
+    selfEvolveOff: '自进化已关：经验仍走成长卡',
     idePickFile: '在左侧打开文件开始编辑',
     dirVersions: '版本',
     dirVersionsDisabled: '此文件夹尚未启用版本。点「启用」后即可创建与回退。',
     dirVersionsEmpty: '尚无版本。编辑保存后点「创建版本」。',
     dirVersionWorking: '目录相对当前版本有改动',
     dirVersionHead: '当前',
+    fileDiffEmpty: '与当前文件一致',
+    fileDiffPick: '点左侧一条版本，查看本件相对当前正文的 diff',
+    fileDiffOf: '本件相对此版本',
     dirVersionEnable: '启用',
     dirVersionEnableHint: '为当前文件夹启用版本管理（文档库目录能力）',
     dirVersionCreate: '创建版本',

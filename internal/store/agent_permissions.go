@@ -149,6 +149,10 @@ func (s *Store) GetToolPermissions() map[string]bool {
 		}
 		def[name] = on
 	}
+	// 桌面宏是 desktop_act 的批跑形态：已开单步且未显式配宏时跟随开启，避免每加宏都再点一次。
+	if _, explicit := m[workbench.CapDesktopRun]; !explicit && def[workbench.CapDesktopAct] {
+		def[workbench.CapDesktopRun] = true
+	}
 	return def
 }
 

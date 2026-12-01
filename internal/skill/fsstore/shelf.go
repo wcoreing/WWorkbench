@@ -280,12 +280,10 @@ func (s *Store) Install(id, version string) (skill.InstallResult, error) {
 		return skill.InstallResult{Rel: rel, Version: version, Already: true}, nil
 	}
 	destRel := id
-	side := false
-	if s.shelfTargetBusy(id, pkg) {
-		destRel = id + "@" + version
-		side = true
-	}
 	destAbs := filepath.Join(s.packageRoot, filepath.FromSlash(destRel))
+	if err := s.pinBeforeShelfOverwrite(destRel, pkg); err != nil {
+		return skill.InstallResult{}, err
+	}
 	if err := os.MkdirAll(destAbs, 0o700); err != nil {
 		return skill.InstallResult{}, err
 	}
@@ -307,9 +305,25 @@ func (s *Store) Install(id, version string) (skill.InstallResult, error) {
 	if short == "" && len(pinned.Hash) >= 7 {
 		short = pinned.Hash[:7]
 	}
+	_ = os.RemoveAll(filepath.Join(s.packageRoot, filepath.FromSlash(id+"@"+version)))
 	return skill.InstallResult{
-		Rel: destRel, Version: version, SideBySide: side, Pinned: short,
+		Rel: destRel, Version: version, Pinned: short,
 	}, nil
+}
+
+// pinBeforeShelfOverwrite 正本文与货架不同时先 pin，安装只覆盖正本，不再复制目录@版本。
+func (s *Store) pinBeforeShelfOverwrite(destRel, pkg string) error {
+	canon := filepath.Join(s.packageRoot, filepath.FromSlash(destRel), skill.EntryFile)
+	packed := filepath.Join(pkg, skill.EntryFile)
+	if fileSHA(canon) == "" || fileSHA(canon) == fileSHA(packed) {
+		return nil
+	}
+	g := s.files.Git()
+	if g == nil {
+		return fmt.Errorf("文件服务未绑定 git")
+	}
+	_, err := g.Pin(destRel, "安装前检查点")
+	return err
 }
 
 // shelfSourceMatches 文档库正本的 SKILL.md 与该货架版本相同。
@@ -334,25 +348,7 @@ func (s *Store) installedShelfRel(id, version string) (string, bool) {
 	return "", false
 }
 
-func (s *Store) shelfTargetBusy(id, pkg string) bool {
-	abs := filepath.Join(s.packageRoot, filepath.FromSlash(id))
-	info, err := os.Stat(abs)
-	if err != nil || !info.IsDir() {
-		return false
-	}
-	entryPath := filepath.Join(abs, skill.EntryFile)
-	if _, err := os.Stat(entryPath); err != nil {
-		entries, _ := os.ReadDir(abs)
-		return len(entries) > 0
-	}
-	// 正文相同就覆盖安装。git 脏（例如 log.md）不能再复制出「目录@版本」。
-	if fileSHA(entryPath) == fileSHA(filepath.Join(pkg, skill.EntryFile)) {
-		return false
-	}
-	return true
-}
-
-// isShelfSideCopy 并排安装落点（目录名是 正本@版本），不是可上架的技能正本。
+// isShelfSideCopy 旧的并排安装落点（目录名是 正本@版本）。新安装不再产生；列举时跳过。
 func isShelfSideCopy(absDir, dir string) bool {
 	var marker shelfMarker
 	if err := readJSON(filepath.Join(absDir, shelfMarkerName), &marker); err != nil {

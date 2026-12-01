@@ -6,6 +6,7 @@
 
 export const Capability = {
   GetWorkbenchContext: 'get_workbench_context',
+  ContextBill: 'context_bill',
   ListConnections: 'list_connections',
   ListSSHHosts: 'list_ssh_hosts',
   GetECSMonitor: 'get_ecs_monitor',
@@ -75,6 +76,7 @@ export const Capability = {
   DesktopWait: 'desktop_wait',
   DesktopScreenshot: 'desktop_screenshot',
   DesktopAct: 'desktop_act',
+  DesktopRun: 'desktop_run',
   DesktopLaunch: 'desktop_launch',
   ListTaskRuns: 'list_task_runs',
   GetTaskRun: 'get_task_run',

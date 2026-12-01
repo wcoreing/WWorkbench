@@ -14,6 +14,7 @@ import { HtmlNoteFrame } from '../../features/notebook/HtmlNoteFrame'
 import { useDerivedPageHtml } from '../../features/notebook/useDerivedPageHtml'
 import { MarkdownPreview } from '../../features/notebook/MarkdownPreview'
 import { NotebookMdViewToggle, type NotebookMdViewMode } from '../../features/notebook/NotebookMdViewToggle'
+import { NoteVersionView } from '../../features/notebook/NoteVersionRail'
 import { useGenerateNotePage } from '../../features/notebook/useGenerateNotePage'
 import { NotebookNoteMoreMenu } from '../../features/notebook/NotebookNoteMoreMenu'
 import { NotebookNoteSettingsMenu } from '../../features/notebook/NotebookNoteSettingsMenu'
@@ -208,25 +209,28 @@ export function NotebookWorkbenchEditorPane({
                   {showHtmlPage ? t('notebook.viewHtmlSource') : t('notebook.viewHtmlPage')}
                 </button>
               ) : null}
-              {(noteMdLike || pairedSourceId) && (
-                <>
-                  <NotebookMdViewToggle
-                    mode={pairedSourceId ? 'page' : mdViewMode}
-                    onChange={(mode) => {
-                      if (pairedSourceId && mode !== 'page') {
-                        setMdViewMode(mode)
-                        onOpenNote(pairedSourceId)
-                        return
-                      }
-                      setMdViewMode(mode)
-                    }}
-                    showPage={Boolean(derivedPageId) || Boolean(pairedSourceId)}
-                    onGenerate={generateNoteId ? () => void generate() : undefined}
-                    generating={generating}
-                  />
-                  <div className="notebook-meta-divider" aria-hidden />
-                </>
-              )}
+              <NotebookMdViewToggle
+                mode={
+                  !noteMdLike && !pairedSourceId && mdViewMode !== 'versions'
+                    ? 'source'
+                    : pairedSourceId && mdViewMode !== 'versions'
+                      ? 'page'
+                      : mdViewMode
+                }
+                onChange={(mode) => {
+                  if (pairedSourceId && mode !== 'page' && mode !== 'versions') {
+                    setMdViewMode(mode)
+                    onOpenNote(pairedSourceId)
+                    return
+                  }
+                  setMdViewMode(mode)
+                }}
+                showPage={Boolean(derivedPageId) || Boolean(pairedSourceId)}
+                showMarkdown={noteMdLike || Boolean(pairedSourceId)}
+                onGenerate={generateNoteId ? () => void generate() : undefined}
+                generating={generating}
+              />
+              <div className="notebook-meta-divider" aria-hidden />
               <button
                 type="button"
                 className="notebook-meta-icon-btn"
@@ -273,6 +277,10 @@ export function NotebookWorkbenchEditorPane({
               )}
             </div>
           </div>
+          {mdViewMode === 'versions' ? (
+            <NoteVersionView noteId={activeNote.id} onRestored={() => onOpenNote(activeNote.id)} />
+          ) : null}
+          {mdViewMode !== 'versions' ? (
           <div
             ref={ingress.setHost}
             className={`notebook-editor-split notebook-asset-drop${noteEditorSplitClass}${ingress.dragOver ? ' is-drag-over' : ''}`}
@@ -350,6 +358,7 @@ export function NotebookWorkbenchEditorPane({
               </div>
             )}
           </div>
+          ) : null}
           <NotebookStatusBar
             note={activeNote}
             saveStatus={activeSaveStatus}

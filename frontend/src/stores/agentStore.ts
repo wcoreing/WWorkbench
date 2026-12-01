@@ -75,6 +75,14 @@ function persistAgentThreadId(threadId: string) {
   }
 }
 
+/** AgentFileDiff 对话框里的单文件变更，对齐 agentdesk 的文件块。 */
+export interface AgentFileDiff {
+  path: string
+  add: number
+  del: number
+  lines?: { kind: string; text: string }[]
+}
+
 /** AgentToolStep 工具调用轨迹步骤。 */
 export interface AgentToolStep {
   id: string
@@ -86,6 +94,7 @@ export interface AgentToolStep {
   summary?: string
   /** 截图类工具自动附图（进模 + 侧栏预览） */
   images?: { mime: string; data: string }[]
+  fileDiff?: AgentFileDiff
 }
 
 interface AgentStore {
@@ -138,6 +147,7 @@ interface AgentStore {
     status?: AgentToolStep['status'],
     summary?: string,
     images?: AgentToolStep['images'],
+    fileDiff?: AgentFileDiff,
   ) => void
   setThreadMentions: (mentions: AgentMention[]) => void
   setThreadSkillIds: (ids: string[]) => void
@@ -344,7 +354,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     })
     return id
   },
-  finishToolStep: (match, status = 'ok', summary, images) =>
+  finishToolStep: (match, status = 'ok', summary, images, fileDiff) =>
     set((s) => {
       const lines = s.lines.map((ln) => ({ ...ln, tools: ln.tools ? [...ln.tools] : undefined }))
       const callId = match.callId?.trim()
@@ -372,6 +382,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
           summary,
           callId: callId || tools[ti].callId,
           images: images?.length ? images : tools[ti].images,
+          fileDiff: fileDiff || tools[ti].fileDiff,
         }
         lines[i] = { ...lines[i], tools }
         break outer

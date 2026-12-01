@@ -5,52 +5,51 @@ import (
 	"fmt"
 	"unicode/utf8"
 
+	"WWorkbench/internal/contextfold"
 	"WWorkbench/internal/workbenchtools"
 )
 
-// 与 ningharness Gateway 本轮可见上限对齐：本轮工具正文直接进上下文。
-const maxToolMsgRunes = 16000
+// maxToolMsgRunes 进模单条上限，与 contextfold.ModelRunes 对齐（低于 history 的 8000，避免再从头部裁掉尾部）。
+const maxToolMsgRunes = contextfold.ModelRunes
 
-// maxFileToolRunes read_file / grep 的进模上限。低于此的源码全文进入模型，避免把窗口裁切误当成文件损坏。
-const maxFileToolRunes = 200000
-
-// formatToolMessage 本轮工具结果进模正文（全文优先；仅超长才截断并附 resource 提示）。
+// formatToolMessage 本轮工具结果进模正文。超限留头尾，全文用 resource# 再读。
 func formatToolMessage(result workbenchtools.ToolResult, resourceID int64) string {
 	body, err := json.Marshal(result)
 	if err != nil {
 		body = []byte(`{"ok":false,"error":"marshal tool result"}`)
 	}
-	text := string(body)
-	n := utf8.RuneCountInString(text)
-	if n <= maxToolMsgRunes {
-		if resourceID > 0 {
-			return text + fmt.Sprintf("\n〔resource#%d〕", resourceID)
-		}
-		return text
-	}
-	runes := []rune(text)
-	head := string(runes[:maxToolMsgRunes])
-	if resourceID > 0 {
-		return fmt.Sprintf("%s\n…(已截断 %d 字，跨轮全文用 harness recall_resource resource_id=%d)", head, n, resourceID)
-	}
-	return fmt.Sprintf("%s\n…(已截断 %d 字)", head, n)
+	return foldModelText(string(body), "工具结果", resourceID)
 }
 
-// fileToolMessage 读文件与搜索把正文原样送进模型。超限时说明磁盘文件仍完整。
+// fileToolMessage 读文件与搜索的正文折叠。其它工具走 formatToolMessage，同一条头尾合同。
 func fileToolMessage(toolName string, result workbenchtools.ToolResult, resourceID int64) (string, bool) {
 	if !result.OK || (toolName != "read_file" && toolName != "grep") {
 		return "", false
 	}
 	text := fileToolText(result.Data)
 	n := utf8.RuneCountInString(text)
-	if n > maxFileToolRunes {
-		head := string([]rune(text)[:maxFileToolRunes])
-		text = fmt.Sprintf("%s\n…(进模只给了前 %d 字，磁盘文件共 %d 字，文件本身没有被截断)", head, maxFileToolRunes, n)
+	loc := ""
+	if n > maxToolMsgRunes {
+		loc = fmt.Sprintf("文件进模：磁盘全文仍在，共 %d 字", n)
 	}
+	return foldModelText(text, loc, resourceID), true
+}
+
+func foldModelText(text, locator string, resourceID int64) string {
+	suffix := ""
 	if resourceID > 0 {
-		text += fmt.Sprintf("\n〔resource#%d〕", resourceID)
+		suffix = fmt.Sprintf("\n〔resource#%d〕", resourceID)
 	}
-	return text, true
+	budget := maxToolMsgRunes - utf8.RuneCountInString(suffix)
+	if budget < 1000 {
+		budget = 1000
+	}
+	if utf8.RuneCountInString(text) > budget {
+		text = contextfold.Fold(text, locator, budget, true)
+	} else if locator != "" && utf8.RuneCountInString(locator)+1+utf8.RuneCountInString(text) <= budget {
+		text = locator + "\n" + text
+	}
+	return text + suffix
 }
 
 func fileToolText(data json.RawMessage) string {

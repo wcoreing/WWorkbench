@@ -75,8 +75,13 @@ func (g *workbenchGuest) Run(ctx context.Context, in guest.Input) (string, error
 				break
 			}
 		}
-		bounded := history.BuildForModel(all, history.DefaultBudget(), true)
-		msgs := historyToSchema(g.r.harness.Root, g.r.systemPrompt(g.mode), bounded, lastUser)
+		folded, foldNote := compactHistoryForModel(all, g.r.threadSkillIDs(g.threadID))
+		bounded := history.BuildForModel(folded, history.DefaultBudget(), true)
+		sys := g.r.systemPrompt(g.mode)
+		if foldNote != "" {
+			sys += "\n\n" + foldNote
+		}
+		msgs := historyToSchema(g.r.harness.Root, sys, bounded, lastUser)
 		hadMedia := schemaHasUserMedia(msgs)
 		out, err := g.r.harness.Complete(ctx, g.cm, msgs, toolInfos)
 		if err != nil {
@@ -236,10 +241,14 @@ func (g *workbenchGuest) Run(ctx context.Context, in guest.Input) (string, error
 			if len(preview) > 0 {
 				payload["images"] = previewImages(preview)
 			}
+			putFileDiff(payload, result)
 			g.r.emit("agent:tool_end", payload)
 
 			if progressPolls >= maxProgressPolls {
-				msg := "长任务仍在进行中。请到终端面板查看实时进度；完成后告诉我「继续」，或再说「查一下进度」。本轮不再空转等待。"
+				if g.r.tools != nil {
+					workbenchtools.NoteLatestWatchdog(g.r.tools.Deps(), "连续查看终端进度，本轮已停下")
+				}
+				msg := "长任务仍在进行中。看门狗已把任务标为受阻，本轮不再空等。请到任务板看原因；要继续请在板上点「继续」，或到终端看完再说。"
 				seq, _ := history.AppendSeq(root, g.threadID, history.Msg{
 					Role: "assistant", Content: msg, TaskID: g.taskID,
 				})
@@ -284,10 +293,15 @@ type confirmAwaitItem struct {
 	preview               json.RawMessage
 }
 
-// invokeTool 读文件与搜索走注册表，避开 Gateway 对工具输出的 16000 字裁切。
+// invokeTool 注册表工具直接执行，全文进模前按同一条头尾折叠。
+// 需要拍板的写操作仍走 AwaitConfirmAndExecute。记忆工具不在注册表，走 harness。
 func (g *workbenchGuest) invokeTool(ctx context.Context, name string, args json.RawMessage, perms map[string]bool) workbenchtools.ToolResult {
-	if g.r != nil && g.r.tools != nil && (name == "read_file" || name == "grep") {
-		return g.r.tools.Invoke(ctx, name, args, perms)
+	if g.r != nil && g.r.tools != nil && g.r.tools.Has(name) {
+		res := g.r.tools.Invoke(ctx, name, args, perms)
+		if res.NeedsConfirm {
+			return workbenchtools.AwaitConfirmAndExecute(ctx, g.r.tools.Deps(), name, args, res)
+		}
+		return res
 	}
 	if g.r == nil || g.r.harness == nil {
 		return workbenchtools.Fail("工具未就绪")

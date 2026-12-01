@@ -74,6 +74,10 @@ func ExecuteConfirmed(ctx context.Context, d *Deps, toolName, argsJSON string) T
 		return RunWorkflowConfirmed(ctx, d, argsJSON)
 	case workbench.CapDesktopAct:
 		return DesktopActConfirmed(ctx, d, argsJSON)
+	case workbench.CapDesktopRun:
+		return DesktopRunConfirmed(ctx, d, argsJSON)
+	case workbench.CapProcessCursorJob:
+		return ProcessCursorJobConfirmed(ctx, d, argsJSON)
 	case "write_file", "edit", "mkdir", "create_file",
 		"rename_path", "move_path", "copy_path",
 		"delete_path", "batch_delete_paths", "batch_move_paths":
@@ -94,7 +98,7 @@ func stepConfirmTool(toolName string) bool {
 		workbench.CapBrowserUpload, workbench.CapBrowserSelectOption, workbench.CapBrowserDrag,
 		workbench.CapBrowserNavigate, workbench.CapBrowserRun, workbench.CapBrowserOpenFrame,
 		workbench.CapReplayTaskStep, workbench.CapRunSkill,
-		workbench.CapDesktopAct:
+		workbench.CapDesktopAct, workbench.CapDesktopRun, workbench.CapProcessCursorJob:
 		return true
 	default:
 		return false

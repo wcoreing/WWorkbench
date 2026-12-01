@@ -31,6 +31,7 @@ type ctxArgs struct {
 	HostID         string                 `json:"hostId"`
 	NoteID         string                 `json:"noteId"`
 	Mentions       []model.AgentMentionDO `json:"mentions"`
+	SinceVersion   string                 `json:"sinceVersion"`
 }
 
 type openSessionArgs struct {
@@ -135,7 +136,7 @@ func toolGetWorkbenchContext(ctx context.Context, d *Deps, raw json.RawMessage) 
 		out["intentCards"] = cards
 	}
 	if digest := BuildLearningDigest(d, ""); digest != nil {
-		out["learningDigest"] = digest
+		out["learningDigest"] = CollapseDigest(digest, in.SinceVersion)
 	}
 	out["caller"] = CallerID(ctx)
 	out["taskSession"] = CurrentTaskSession(ctx)
@@ -262,12 +263,12 @@ func toolListSSHHosts(ctx context.Context, d *Deps, raw json.RawMessage) ToolRes
 		row := hostRow{SSHHostDO: list[i]}
 		bound := strings.TrimSpace(list[i].CloudInstanceID) != "" && strings.TrimSpace(list[i].CloudAccountID) != ""
 		row.CloudOps = map[string]interface{}{
-			"ecsBound":     bound,
-			"sgSync":       list[i].SgSync,
-			"sgLastCidr":   list[i].SgLastCIDR,
-			"canMonitor":   bound,
-			"canSyncSG":    bound,
-			"hint":         "绑了 ECS 可用 get_ecs_monitor / sync_ssh_security_group；连不上先同步家宽 IP",
+			"ecsBound":   bound,
+			"sgSync":     list[i].SgSync,
+			"sgLastCidr": list[i].SgLastCIDR,
+			"canMonitor": bound,
+			"canSyncSG":  bound,
+			"hint":       "绑了 ECS 可用 get_ecs_monitor / sync_ssh_security_group；连不上先同步家宽 IP",
 		}
 		out = append(out, row)
 	}

@@ -16,6 +16,31 @@ export interface AgentToolEvent {
   status?: string
   summary?: string
   images?: { mime: string; data: string }[]
+  fileDiff?: { path: string; add: number; del: number; lines?: { kind: string; text: string }[] }
+}
+
+function parseFileDiff(raw: unknown): AgentToolEvent['fileDiff'] {
+  if (!raw || typeof raw !== 'object') return undefined
+  const rec = raw as Record<string, unknown>
+  const path = String(rec.path ?? '').trim()
+  if (!path) return undefined
+  const linesRaw = rec.lines
+  const lines: { kind: string; text: string }[] = []
+  if (Array.isArray(linesRaw)) {
+    for (const row of linesRaw) {
+      if (!row || typeof row !== 'object') continue
+      const ln = row as Record<string, unknown>
+      const kind = String(ln.kind ?? '')
+      if (!kind) continue
+      lines.push({ kind, text: String(ln.text ?? '') })
+    }
+  }
+  return {
+    path,
+    add: Number(rec.add) || 0,
+    del: Number(rec.del) || 0,
+    lines,
+  }
 }
 
 export interface AgentDoneEvent {
@@ -168,6 +193,7 @@ export function subscribeAgentEvents(handlers: {
             status: raw.status ? String(raw.status) : undefined,
             summary: raw.summary ? String(raw.summary) : undefined,
             images: parseEventImages(raw.images),
+            fileDiff: parseFileDiff(raw.fileDiff),
           }),
         )
       }),

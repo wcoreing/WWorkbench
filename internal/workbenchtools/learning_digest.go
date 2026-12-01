@@ -1,6 +1,8 @@
 package workbenchtools
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 
 	"WWorkbench/internal/model"
@@ -42,11 +44,11 @@ func BuildLearningDigest(d *Deps, projectID string) *model.LearningDigestDO {
 
 	skillPath := projectSkillPath(p)
 	out := &model.LearningDigestDO{
-		ProjectID:   p.ID,
-		ProjectName: strings.TrimSpace(p.Name),
-		SkillPath:   skillPath,
-		Lessons:     []string{},
-		TrustedOps:  []string{},
+		ProjectID:    p.ID,
+		ProjectName:  strings.TrimSpace(p.Name),
+		SkillPath:    skillPath,
+		Lessons:      []string{},
+		TrustedOps:   []string{},
 		OpenEpisodes: []model.LearningEpisodeBriefDO{},
 	}
 
@@ -72,21 +74,98 @@ func BuildLearningDigest(d *Deps, projectID string) *model.LearningDigestDO {
 	if d.Episodes != nil {
 		for _, ep := range d.Episodes.ListOpen(p.ID, learningDigestEpisodeLimit) {
 			out.OpenEpisodes = append(out.OpenEpisodes, model.LearningEpisodeBriefDO{
-				ID:            ep.ID,
-				Intent:        ep.Intent,
-				Status:        ep.Status,
-				PendingCount:  len(ep.PendingLessons),
-				HumanSummary:  episodeHumanSummary(ep),
+				ID:           ep.ID,
+				Intent:       ep.Intent,
+				Status:       ep.Status,
+				PendingCount: len(ep.PendingLessons),
+				HumanSummary: episodeHumanSummary(ep),
+				Lane:         ep.Lane,
+				LaneReason:   ep.LaneReason,
 			})
 		}
 	}
 
-	if len(out.Lessons) == 0 && len(out.TrustedOps) == 0 && len(out.OpenEpisodes) == 0 {
+	if strings.TrimSpace(p.ID) != "" {
+		applyBill(out, LoadContextBill(d.Store, p.ID))
+	}
+
+	if len(out.Lessons) == 0 && len(out.TrustedOps) == 0 && len(out.OpenEpisodes) == 0 && len(out.Pins) == 0 && out.Focus == "" {
 		out.Note = "尚无沉淀；跑通后收口写入项目 Skill，下次开场会前馈。"
 	} else {
-		out.Note = "动手前先读本摘要；已沉淀路径勿空手重探。"
+		out.Note = "动手前先读本摘要；已沉淀路径勿空手重探。未变时传 sinceVersion 跳过正文。"
 	}
+	out.Version = digestVersion(out)
 	return out
+}
+
+// CollapseDigest sinceVersion 命中时只留版本与 Skill 路径，不再把经验正文塞进本轮。
+func CollapseDigest(d *model.LearningDigestDO, sinceVersion string) *model.LearningDigestDO {
+	if d == nil {
+		return nil
+	}
+	sinceVersion = strings.TrimSpace(sinceVersion)
+	if sinceVersion == "" || sinceVersion != d.Version {
+		return d
+	}
+	return &model.LearningDigestDO{
+		ProjectID:    d.ProjectID,
+		ProjectName:  d.ProjectName,
+		SkillPath:    d.SkillPath,
+		Version:      d.Version,
+		Unchanged:    true,
+		Lessons:      []string{},
+		TrustedOps:   []string{},
+		OpenEpisodes: []model.LearningEpisodeBriefDO{},
+		Note:         "digest 未变。正文已在上一轮；经验全文用 get_skill。",
+	}
+}
+
+func applyBill(out *model.LearningDigestDO, bill model.ContextBillDO) {
+	if out == nil {
+		return
+	}
+	if bill.ProjectID != "" && bill.ProjectID != out.ProjectID {
+		return
+	}
+	out.Focus = strings.TrimSpace(bill.Focus)
+	if len(bill.Pins) == 0 {
+		return
+	}
+	out.Pins = make([]string, 0, len(bill.Pins))
+	for _, item := range bill.Pins {
+		text := strings.TrimSpace(item.Text)
+		if text != "" {
+			out.Pins = append(out.Pins, text)
+		}
+	}
+}
+
+func digestVersion(d *model.LearningDigestDO) string {
+	h := sha256.New()
+	write := func(s string) {
+		_, _ = h.Write([]byte(s))
+		_, _ = h.Write([]byte{0})
+	}
+	write(d.ProjectID)
+	write(d.SkillPath)
+	write(d.Focus)
+	for _, s := range d.Lessons {
+		write(s)
+	}
+	for _, s := range d.TrustedOps {
+		write(s)
+	}
+	for _, s := range d.Pins {
+		write(s)
+	}
+	for _, ep := range d.OpenEpisodes {
+		write(ep.ID)
+		write(ep.Status)
+		write(ep.Intent)
+		write(ep.Lane)
+		write(itoa(ep.PendingCount))
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
 func projectSkillPath(p model.WorkbenchProjectDO) string {
@@ -139,10 +218,11 @@ func episodeHumanSummary(ep LearningEpisode) string {
 	if intent == "" {
 		intent = "未命名目标"
 	}
+	head := laneLabel(ep.Lane)
 	if n <= 0 {
-		return "回合进行中 · " + truncateRunes(intent, 36)
+		return head + " · " + truncateRunes(intent, 36)
 	}
-	return "可沉淀 " + itoa(n) + " 条 · " + truncateRunes(intent, 36)
+	return head + " · 可沉淀 " + itoa(n) + " 条 · " + truncateRunes(intent, 36)
 }
 
 func itoa(n int) string {

@@ -29,6 +29,10 @@ import { model, notebook, skill, workbenchtools } from '../../wailsjs/go/models'
 // Wails 绑定在 generate 后可用
 import {
   GetVersion,
+  GetContextBill,
+  MutateContextBill,
+  ListTaskBoard,
+  AckTaskLane,
   ListConnections,
   GetConnection,
   SaveConnection,
@@ -183,7 +187,9 @@ import {
   DistillWorkflow,
   UpdateSkill,
   CloseLearningEpisode,
+  DiffNoteFile,
   ListDirVersions,
+  ListNoteVersions,
   ListSkillShelf,
   ListSkillPackages,
   ExportSkillShelf,
@@ -197,6 +203,8 @@ import {
   RestoreDirVersion,
   ListSkillVersions,
   PinSkillVersion,
+  SetSkillEvolve,
+  SummarizeSkill,
   RestoreSkillVersion,
   PublishWorkflow,
   ListWorkflows,
@@ -227,7 +235,9 @@ import {
   SaveAgentAPIConfig,
   SaveAgentPermissions,
   ResetAgentPermissionsRecommended,
+  GetCursorCloudStatus,
   GetMCPStatus,
+  SaveCursorCloudConfig,
   SaveMCPConfig,
   EnsureCursorStageRules,
   EnsureCursorUserProjectStageRule,
@@ -574,6 +584,11 @@ export type SkillMarketListing = {
 
 export const api = {
   getVersion: async () => (await unwrap(() => GetVersion())).version,
+  getContextBill: async () => unwrap(() => GetContextBill()),
+  mutateContextBill: async (action: string, text = '', id = '') =>
+    unwrap(() => MutateContextBill(action, text, id)),
+  listTaskBoard: async () => unwrap(() => ListTaskBoard()),
+  ackTaskLane: async (episodeId: string) => unwrap(() => AckTaskLane(episodeId)),
   listConnections: async () => asArray(await unwrap(() => ListConnections())),
   getConnection: async (id: string) => unwrap(() => GetConnection(id)),
   saveConnection: (c: Connection) => unwrap(() => SaveConnection(toConnectionDO(c))),
@@ -944,6 +959,7 @@ export const api = {
     title?: string
     description?: string
     lessons?: string
+    resolve?: string
     sourceRunId?: string
   }) =>
     (await unwrap(() =>
@@ -954,6 +970,7 @@ export const api = {
           title: in_.title || '',
           description: in_.description || '',
           lessons: in_.lessons || '',
+          resolve: in_.resolve || '',
           script: '',
           scriptLang: '',
           resourcePaths: [],
@@ -961,7 +978,15 @@ export const api = {
           sourceRunId: in_.sourceRunId || '',
         }),
       ),
-    )) as { ok?: boolean; note?: string; workflow?: import('./types').Workflow },
+    )) as { ok?: boolean; note?: string; removed?: number; workflow?: import('./types').Workflow },
+  summarizeSkill: async (name: string, projectID = '') =>
+    (await unwrap(() => SummarizeSkill(name, projectID))) as {
+      ok?: boolean
+      skipped?: boolean
+      updated?: boolean
+      note?: string
+      removed?: number
+    },
   /** 工作流笔记 → 关联 skillId（笔记 SSOT） */
   publishWorkflow: async (noteId: string, skillId = '') =>
     (await unwrap(() => PublishWorkflow(noteId, skillId))) as {
@@ -1097,6 +1122,24 @@ export const api = {
       bytes?: number
       seeded?: boolean
     },
+  diffNoteFile: async (noteRel: string, from: string) =>
+    (await unwrap(() => DiffNoteFile(noteRel, from))) as {
+      ok?: boolean
+      empty?: boolean
+      diff?: string
+      fileDiff?: { path: string; add: number; del: number; lines?: { kind: string; text: string }[] }
+    },
+  listNoteVersions: async (noteRel: string, limit = 24) =>
+    (await unwrap(() => ListNoteVersions(noteRel, limit))) as {
+      ok?: boolean
+      rel?: string
+      repo?: string
+      enabled?: boolean
+      head?: string
+      working?: boolean
+      versions?: { hash: string; short: string; subject: string; when: string }[]
+      total?: number
+    },
   listDirVersions: async (dirRel: string, limit = 24) =>
     (await unwrap(() => ListDirVersions(dirRel, limit))) as {
       ok?: boolean
@@ -1151,6 +1194,14 @@ export const api = {
       working?: boolean
       versions?: { hash: string; short: string; subject: string; when: string }[]
       total?: number
+    },
+  setSkillEvolve: async (skillName: string, on: boolean) =>
+    (await unwrap(() => SetSkillEvolve(skillName, on))) as {
+      ok?: boolean
+      evolve?: boolean
+      noteId?: string
+      content?: string
+      unchanged?: boolean
     },
   pinSkillVersion: async (skillName: string, message = 'create_version') =>
     (await unwrap(() => PinSkillVersion(skillName, message))) as {
@@ -1211,6 +1262,9 @@ export const api = {
   resetAgentPermissionsRecommended: () => unwrap(() => ResetAgentPermissionsRecommended()),
   getMCPStatus: async () => unwrap(() => GetMCPStatus()),
   saveMCPConfig: (in_: model.MCPConfigSaveDO) => unwrap(() => SaveMCPConfig(in_)),
+  getCursorCloudStatus: async () => unwrap(() => GetCursorCloudStatus()) as Promise<model.CursorCloudStatusDO>,
+  saveCursorCloudConfig: (in_: model.CursorCloudConfigSaveDO) =>
+    unwrap(() => SaveCursorCloudConfig(in_)) as Promise<model.CursorCloudStatusDO>,
   ensureCursorStageRules: async () =>
     unwrap(() => EnsureCursorStageRules()) as Promise<model.EnsureCursorStageRulesResultDO>,
   ensureCursorUserProjectStageRule: async () =>

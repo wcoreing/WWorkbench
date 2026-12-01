@@ -116,6 +116,7 @@ export function useAgentSession(opts: {
                     status: mapToolStatus(String(tool.status || '')),
                     argsPreview: tool.args ? String(tool.args) : undefined,
                     summary: tool.summary ? String(tool.summary) : undefined,
+                    fileDiff: (tool as { fileDiff?: AgentToolStep['fileDiff'] }).fileDiff,
                     images: Array.isArray((tool as { images?: { mime?: string; data?: string }[] }).images)
                       ? (tool as { images: { mime?: string; data?: string }[] }).images
                           .map((img) => ({ mime: img.mime ?? '', data: img.data ?? '' }))
@@ -232,6 +233,7 @@ export function useAgentSession(opts: {
           mapToolStatus(evt.status || 'ok'),
           evt.summary,
           evt.images,
+          evt.fileDiff,
         )
       },
       onOfferChoices: (evt) => {

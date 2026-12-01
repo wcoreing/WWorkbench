@@ -127,7 +127,7 @@ func registerBrowserTools(r *Registry) {
 		Handler: toolBrowserUpload,
 	})
 	r.add(ToolDef{
-		Name:        workbench.CapBrowserNetwork,
+		Name: workbench.CapBrowserNetwork,
 		Description: "标签网络捕获/验提交。cmd=start|list|detail|verify|stop；list/verify 未 start 会自动开捕。" +
 			"须带 session（与 navigate 同名，否则落 adhoc 无 tab）。验标注：verify + filter=annotations + method=POST + status=201。",
 		Parameters: map[string]interface{}{
@@ -148,7 +148,7 @@ func registerBrowserTools(r *Registry) {
 		Handler: toolBrowserNetwork,
 	})
 	r.add(ToolDef{
-		Name:        workbench.CapBrowserSelectOption,
+		Name: workbench.CapBrowserSelectOption,
 		Description: "选下拉项：原生 select 或 Ant/Element 自定义下拉。提供触发器 ref + value（选项文案）。" +
 			"失败可 snapshot 后点 option。须 intent；「询问」开时确认。",
 		Parameters: map[string]interface{}{
@@ -221,7 +221,7 @@ func registerBrowserTools(r *Registry) {
 		Handler: toolBrowserWait,
 	})
 	r.add(ToolDef{
-		Name:        workbench.CapBrowserClick,
+		Name: workbench.CapBrowserClick,
 		Description: "点击。waitFor* 等 UI 壳（Submit/Update），勿等业务正文。" +
 			"observation=ax|probe|false：无 waitFor 默认 ax；waitFor 命中默认 probe。须 intent。",
 		Parameters: map[string]interface{}{
@@ -304,23 +304,23 @@ func registerBrowserTools(r *Registry) {
 		Handler: toolBrowserFill,
 	})
 	r.add(ToolDef{
-		Name:        workbench.CapBrowserNavigate,
+		Name: workbench.CapBrowserNavigate,
 		Description: "导航到 URL。可 waitForText 在 load 后短等关键文案（勿再无脑 browser_wait）。" +
 			"session+group_title 归入标签组。须 intent。",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"url":             map[string]interface{}{"type": "string"},
-				"newTab":          map[string]interface{}{"type": "boolean"},
+				"url":              map[string]interface{}{"type": "string"},
+				"newTab":           map[string]interface{}{"type": "boolean"},
 				"waitForText":      map[string]interface{}{"type": "string", "description": "load 后再短等 UI 壳（勿等业务句）"},
 				"waitFor":          map[string]interface{}{"type": "string", "description": "同 waitForText"},
 				"waitForTimeoutMs": map[string]interface{}{"type": "integer", "description": "默认 3000"},
 				"observation":      map[string]interface{}{"type": "string", "description": "probe|ax|false；有 waitFor 时可 probe"},
 				"includeSnapshot":  map[string]interface{}{"type": "string", "description": "true/ax|probe|false"},
 				"session":          map[string]interface{}{"type": "string", "description": "任务名，全程固定，如 xhs-publish"},
-				"group_title": map[string]interface{}{"type": "string", "description": "标签组显示名（用户语言），建议首次 navigate 设置"},
-				"executor":    executorProp(),
-				"intent":      intentProp(),
+				"group_title":      map[string]interface{}{"type": "string", "description": "标签组显示名（用户语言），建议首次 navigate 设置"},
+				"executor":         executorProp(),
+				"intent":           intentProp(),
 			},
 			"required": []string{"url", "intent"},
 		},
@@ -454,7 +454,7 @@ func registerBrowserTools(r *Registry) {
 	})
 	r.add(ToolDef{
 		Name: workbench.CapUpdateSkill,
-		Description: "自我更新 Skill：无实质变更则 skipped；有变更则写前 pin 目录版本再落盘（免确认，仍须 intent）。" +
+		Description: "自我更新 Skill：追加经验，或用 resolve 删掉已解决的问题；无实质变更则 skipped；有变更则写前 pin 目录版本再落盘，结果含相对写前检查点的 git diff（免确认，仍须 intent）。" +
 			"稳定浏览器段收成一条 {action:browser_run,args:{allowWrite:true,steps:[…]}}。" +
 			"name=归属目录完整路径（任务=工作流/{任务}；项目=项目/{名}；主机部署=记忆区/…/项目/…）。" +
 			"禁止项目方法落到工作流/；禁止机械贴 log。短名新建默认任务区，项目/运维收口勿用短名。",
@@ -466,6 +466,8 @@ func registerBrowserTools(r *Registry) {
 					"description": "完整目录路径（推荐）：工作流/{任务} 或 项目/{名}；短名仅任务区兼容",
 				},
 				"lessons":       map[string]interface{}{"type": "string", "description": "追加到 ## 经验（人话：这次学到什么）"},
+				"resolve":       map[string]interface{}{"type": "string", "description": "已解决的问题。从 ## 经验删掉匹配条目（整行或包含；过短不删）。可与 lessons 同用：先删旧坑再写稳定做法"},
+				"trustedOp":     map[string]interface{}{"type": "string", "description": "追加到 ## 已信任操作"},
 				"script":        map[string]interface{}{"type": "string", "description": "追加到 ## 脚本（可纯文本，自动包 fence）"},
 				"scriptLang":    map[string]interface{}{"type": "string", "description": "脚本语言，默认 bash"},
 				"resourcePaths": map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "本机绝对路径，挂到笔记资源"},
@@ -474,10 +476,10 @@ func registerBrowserTools(r *Registry) {
 					"description": "优化后的步骤；浏览器稳定段用 action=browser_run + args.steps 宏",
 				},
 				"replaceSteps": map[string]interface{}{"type": "boolean", "description": "是否覆盖步骤；默认有 steps 即覆盖"},
-				"title":         map[string]interface{}{"type": "string"},
-				"description":   map[string]interface{}{"type": "string", "description": "更新导语说明"},
-				"sourceRunId":   map[string]interface{}{"type": "string"},
-				"intent":        intentProp(),
+				"title":        map[string]interface{}{"type": "string"},
+				"description":  map[string]interface{}{"type": "string", "description": "更新导语说明"},
+				"sourceRunId":  map[string]interface{}{"type": "string"},
+				"intent":       intentProp(),
 			},
 			"required": []string{"name", "intent"},
 		},
@@ -495,10 +497,10 @@ func registerBrowserTools(r *Registry) {
 		"required": []string{"name", "intent"},
 	}
 	r.add(ToolDef{
-		Name:        workbench.CapRunSkill,
+		Name: workbench.CapRunSkill,
 		Description: "可选：机械逐步跑工作流笔记里的浏览器步骤（失败即停）。主路径是 get_skill 后由 Agent 自己用工具完成。" +
 			"name=cms_new_article 走内置。须 intent；「询问」开时确认。",
-		Parameters:  runSkillParams,
-		Handler:     toolRunWorkflow,
+		Parameters: runSkillParams,
+		Handler:    toolRunWorkflow,
 	})
 }

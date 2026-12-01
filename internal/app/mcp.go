@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"WWorkbench/internal/cursorrule"
+	"WWorkbench/internal/homeclient"
 	"WWorkbench/internal/mcpserver"
 	"WWorkbench/internal/model"
 	"WWorkbench/internal/store"
@@ -42,7 +43,7 @@ func (s *Service) applyMCPFromSettings() error {
 		s.mcpLastErr = "tool gateway 未就绪"
 		return fmt.Errorf("%s", s.mcpLastErr)
 	}
-	h, err := mcpserver.NewHandler(gw, s.toolsRegistry, token)
+	h, err := mcpserver.NewHandler(gw, s.toolsRegistry, token, s.cursorJobsAPI())
 	if err != nil {
 		s.mcpLastErr = err.Error()
 		return err
@@ -132,14 +133,20 @@ func (s *Service) GetMCPStatus() ApiResult[model.MCPStatusDO] {
 		st.MCPURL = s.mcpHTTP.EndpointURL()
 		st.WorkbenchURL = s.mcpHTTP.WorkbenchEndpointURL()
 		st.HealthURL = s.mcpHTTP.HealthURL()
+		st.CursorQueueURL = s.mcpHTTP.CursorQueueURL()
 	} else {
 		st.Enabled = false
 		st.ListenAddr = store.ResolveMCPListenAddr(addr)
 		st.WorkbenchURL = "http://" + st.ListenAddr + "/mcp/workbench"
 		st.MCPURL = "http://" + st.ListenAddr + "/mcp"
 		st.HealthURL = "http://" + st.ListenAddr + "/health"
+		st.CursorQueueURL = "http://" + st.ListenAddr + "/cursor-queue"
 	}
 	st.CursorSnippet = mcpCursorSnippet(st.WorkbenchURL, st.AuthToken)
+	if homeTok, _ := s.store.GetAppSetting(store.SettingHomeAccessToken); strings.TrimSpace(homeTok) != "" {
+		st.HomeAccessToken = strings.TrimSpace(homeTok)
+		st.CursorQueueHomeURL = strings.TrimRight(homeclient.ResolveBaseURL(), "/") + "/cursor-queue"
+	}
 	return OkResult(st)
 }
 

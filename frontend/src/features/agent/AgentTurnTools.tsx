@@ -65,6 +65,12 @@ function StatusGlyph({ status }: { status: AgentToolStep['status'] }) {
   return <span className="agent-turn-tool-glyph" aria-hidden />
 }
 
+function fileBase(path: string) {
+  const p = path.replace(/\\/g, '/')
+  const i = p.lastIndexOf('/')
+  return i >= 0 ? p.slice(i + 1) : p
+}
+
 function ToolRow({
   step,
   open,
@@ -80,12 +86,14 @@ function ToolRow({
   const hint = previewToolArgs(step.argsPreview)
   const summary = step.summary
   const shotImages = step.images?.filter((img) => img.data) ?? []
+  const diff = step.fileDiff
+  const hasDiff = Boolean(diff?.path && (diff.lines?.length || diff.add || diff.del))
   const hasDetail =
-    Boolean(step.argsPreview?.trim()) || Boolean(summary?.trim()) || shotImages.length > 0
+    hasDiff || Boolean(step.argsPreview?.trim()) || Boolean(summary?.trim()) || shotImages.length > 0
   const showBody = open && hasDetail
 
   return (
-    <div className={`agent-turn-tool agent-turn-tool-${status}${open ? ' is-open' : ''}`}>
+    <div className={`agent-turn-tool agent-turn-tool-${status}${hasDiff ? ' agent-turn-file-diff' : ''}${open ? ' is-open' : ''}`}>
       <button
         type="button"
         className="agent-turn-tool-head"
@@ -102,20 +110,33 @@ function ToolRow({
           <StatusGlyph status={status} />
         )}
         {hasDetail ? <StatusGlyph status={status} /> : null}
-        <span className="agent-turn-tool-name">{step.tool}</span>
-        {hint ? (
+        <span className="agent-turn-tool-name" title={hasDiff ? diff?.path : undefined}>
+          {hasDiff ? fileBase(diff?.path || '') || step.tool : step.tool}
+        </span>
+        {hasDiff && diff?.del ? <span className="agent-diff-stat agent-diff-del">-{diff.del}</span> : null}
+        {hasDiff && diff?.add ? <span className="agent-diff-stat agent-diff-add">+{diff.add}</span> : null}
+        {!hasDiff && hint ? (
           <span className="agent-turn-tool-hint" title={hint}>
             {hint}
           </span>
         ) : null}
-        <span className="agent-turn-tool-status">{statusLabel(status, t)}</span>
+        {!hasDiff ? <span className="agent-turn-tool-status">{statusLabel(status, t)}</span> : null}
       </button>
       {showBody && (
         <div className="agent-turn-tool-body">
-          {step.argsPreview?.trim() ? (
+          {hasDiff && diff?.lines?.length ? (
+            <div className="agent-diff-panel">
+              {diff.lines.map((ln, i) => (
+                <div key={i} className={`agent-diff-line agent-diff-${ln.kind || 'eq'}`}>
+                  {ln.text || ' '}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {!hasDiff && step.argsPreview?.trim() ? (
             <pre className="agent-turn-tool-pre">{step.argsPreview}</pre>
           ) : null}
-          {summary && summary !== step.argsPreview ? (
+          {!hasDiff && summary && summary !== step.argsPreview ? (
             <pre className="agent-turn-tool-pre">{summary}</pre>
           ) : null}
           {shotImages.length > 0 ? (
@@ -169,6 +190,7 @@ export function AgentTurnTools({ tools, live }: Props) {
 
   const isOpen = (step: AgentToolStep) => {
     if (openMap[step.id] !== undefined) return openMap[step.id]
+    if (step.fileDiff?.lines?.length) return true
     const st = normalizeStatus(step.status)
     return st === 'running' || st === 'error' || st === 'denied' || st === 'need_choice'
   }

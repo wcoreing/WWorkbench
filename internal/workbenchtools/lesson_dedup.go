@@ -8,9 +8,9 @@ import (
 )
 
 var (
-	reLessonStamp   = regexp.MustCompile(`(?m)^-\s*\[[0-9]{4}-[0-9]{2}-[0-9]{2}[^\]]*\]\s*`)
-	reLessonBullet  = regexp.MustCompile(`(?m)^-\s+`)
-	reMultiSpace    = regexp.MustCompile(`\s+`)
+	reLessonStamp  = regexp.MustCompile(`(?m)^-\s*\[[0-9]{4}-[0-9]{2}-[0-9]{2}[^\]]*\]\s*`)
+	reLessonBullet = regexp.MustCompile(`(?m)^-\s+`)
+	reMultiSpace   = regexp.MustCompile(`\s+`)
 )
 
 // normalizeLessonBody 同类经验归一化：去时间戳/列表前缀、剥 intent 拼接头、压空白。
@@ -101,6 +101,67 @@ func textAlreadyInSection(section, piece string) bool {
 			continue
 		}
 		if lessonBodiesEquivalent(line, piece) {
+			return true
+		}
+	}
+	return false
+}
+
+// dropResolvedLessons 从「## 经验」删掉已解决的问题。按归一化整行或包含匹配，只删命中的条目。
+func dropResolvedLessons(section, resolve string) (string, []string) {
+	section = strings.TrimSpace(section)
+	needles := resolveNeedles(resolve)
+	if section == "" || len(needles) == 0 || strings.Contains(section, "尚无沉淀") {
+		return section, nil
+	}
+	var kept []string
+	var dropped []string
+	for _, line := range strings.Split(section, "\n") {
+		trim := strings.TrimSpace(line)
+		if trim == "" {
+			continue
+		}
+		if lessonLineResolved(trim, needles) {
+			dropped = append(dropped, trim)
+			continue
+		}
+		kept = append(kept, strings.TrimRight(line, " \t"))
+	}
+	if len(dropped) == 0 {
+		return section, nil
+	}
+	return strings.Join(kept, "\n"), dropped
+}
+
+func resolveNeedles(resolve string) []string {
+	var out []string
+	for _, line := range strings.Split(resolve, "\n") {
+		line = strings.TrimSpace(line)
+		line = strings.TrimPrefix(line, "- ")
+		line = strings.TrimPrefix(line, "* ")
+		line = strings.TrimSpace(line)
+		if line != "" {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+func lessonLineResolved(line string, needles []string) bool {
+	trim := strings.TrimSpace(line)
+	if trim == "" || strings.HasPrefix(trim, "#") || strings.HasPrefix(trim, ">") || strings.HasPrefix(trim, "（") {
+		return false
+	}
+	body := normalizeLessonBody(trim)
+	for _, n := range needles {
+		if lessonBodiesEquivalent(trim, n) {
+			return true
+		}
+		nn := normalizeLessonBody(n)
+		if len([]rune(nn)) < 4 || body == "" {
+			continue
+		}
+		if strings.Contains(body, nn) {
 			return true
 		}
 	}

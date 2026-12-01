@@ -78,6 +78,13 @@ export function parseLeadingSkillCommand(text: string, skills: SkillRef[]): { me
 export function defaultSkillPrompt(skill: SkillRef): string {
   const id = skill.id || ''
   const label = skill.name && skill.name !== 'SKILL' ? skill.name : id
+  if (id === '运维/Cursor 代发' || id.includes('Cursor')) {
+    return (
+      `请按技能「${label}」执行：get_skill 后 offer_choices 只确认正文；` +
+      `激活 Cursor → 截主窗 → agent_chat 标右下角输入框 → 点击 → 粘贴 → headed 回车 → 截图验收。` +
+      `不要列窗口让我选，默认不要跑 Swift；不要用 browser_*。`
+    )
+  }
   if (id === '微信文件传输助手' || id.includes('微信')) {
     return (
       `请按技能「${label}」执行：先 get_skill，用 offer_choices 确认会话与要发送的正文` +

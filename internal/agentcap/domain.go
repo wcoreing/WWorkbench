@@ -31,7 +31,7 @@ func DomainOf(name string) Domain {
 	switch {
 	case n == "get_workbench_context", n == "recall_resource", n == "search_session",
 		n == "offer_choices", n == "get_agent_rules", n == "agent_chat", n == "agent_confirm",
-		n == "get_task_summary":
+		n == "get_task_summary", n == "context_bill":
 		return DomainCore
 	case n == "list_tree", n == "read_file", n == "grep", n == "write_file", n == "edit",
 		n == "mkdir", n == "create_file", n == "rename_path", n == "move_path", n == "copy_path",
@@ -61,6 +61,7 @@ func DomainOf(name string) Domain {
 		n == "publish_agent_skill", n == "run_skill", n == "distill_skill":
 		return DomainNotebook
 	case strings.Contains(n, "project"), strings.Contains(n, "cursor_transcript"),
+		n == "wait_cursor_reply", strings.Contains(n, "cursor_job"),
 		n == "ensure_cursor_stage_rule", n == "offer_episode_close", n == "close_learning_episode",
 		strings.Contains(n, "episode"):
 		return DomainProject

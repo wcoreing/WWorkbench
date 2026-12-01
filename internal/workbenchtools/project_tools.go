@@ -237,6 +237,29 @@ func registerProjectTools(r *Registry) {
 		},
 		Handler: toolGetProjectCursorTranscript,
 	})
+	r.add(ToolDef{
+		Name: workbench.CapWaitCursorReply,
+		Description: "轮询本机 Cursor agent-transcripts jsonl，等待 watermark 之后出现助手正文或 turn_ended。" +
+			"真源=~/.cursor/projects/*/agent-transcripts（不经 git 同步）。" +
+			"发信后：传 afterUserContains=刚发出的正文，或 afterLine=发信前行数。" +
+			"ready=见到 turn_ended；超时仍返回已出现的 reply 片段。" +
+			"缺 transcriptId 取该项目最近更新的一条。默认超时 90s。截图只看进度，勿 OCR 当正文。",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"id":                map[string]interface{}{"type": "string", "description": "项目 id"},
+				"projectId":         map[string]interface{}{"type": "string", "description": "与 id 同义"},
+				"localPath":         map[string]interface{}{"type": "string", "description": "无项目 id 时用工作区绝对路径"},
+				"transcriptId":      map[string]interface{}{"type": "string", "description": "可选；默认最近一条"},
+				"afterLine":         map[string]interface{}{"type": "integer", "description": "跳过此前行（1-based 水位）；与 afterUserContains 二选一优先后者"},
+				"afterUserContains": map[string]interface{}{"type": "string", "description": "定位最后一条含该文案的用户消息，从其行后等回复"},
+				"timeoutMs":         map[string]interface{}{"type": "integer", "description": "默认 90000，最大 180000"},
+				"pollMs":            map[string]interface{}{"type": "integer", "description": "默认 1500"},
+				"intent":            intentProp(),
+			},
+		},
+		Handler: toolWaitCursorReply,
+	})
 }
 
 func toolSyncProjectCursorTranscripts(_ context.Context, d *Deps, raw json.RawMessage) ToolResult {

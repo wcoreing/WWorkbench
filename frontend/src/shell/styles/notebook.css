@@ -360,6 +360,133 @@
   overflow: hidden;
 }
 
+.notebook-ide-main.is-with-versions,
+.notebook-version-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.notebook-version-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.notebook-version-rail {
+  width: calc(196 * var(--ui-scale) * 1px);
+  flex-shrink: 0;
+  border-right: 1px solid var(--color-border, #e5e7eb);
+  background: var(--color-sidebar, #fafafa);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.notebook-version-rail-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: calc(8 * var(--ui-scale) * 1px);
+}
+
+.notebook-version-rail-head span,
+.notebook-version-rail-empty,
+.notebook-file-diff-empty {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-ui-sm);
+}
+
+.notebook-version-rail-actions {
+  padding: 0 calc(8 * var(--ui-scale) * 1px) calc(6 * var(--ui-scale) * 1px);
+}
+
+.notebook-version-rail ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+.notebook-version-rail li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+}
+
+.notebook-version-rail li.is-picked {
+  background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+}
+
+.notebook-version-rail-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.notebook-version-rail-short {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.notebook-version-rail-subject {
+  flex: 1 1 100%;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notebook-version-rail-badge {
+  font-size: 10px;
+  color: #047857;
+}
+
+.notebook-version-rail-restore {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.notebook-file-diff {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.notebook-file-diff-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.notebook-file-diff .agent-diff-panel {
+  max-height: none;
+  flex: 1;
+  overflow: auto;
+}
+
 .notebook-ide-main .notebook-editor-split {
   flex: 1;
   min-height: 0;

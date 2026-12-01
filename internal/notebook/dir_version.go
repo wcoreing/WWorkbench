@@ -93,6 +93,24 @@ func (s *Service) FileRevision(fileRel string) (file.FileRevision, error) {
 	return g.FileRevision(fileRel)
 }
 
+// DiffFile 本件相对某版本的补丁。to 为空时对比工作区。
+func (s *Service) DiffFile(fileRel, from, to string) (string, error) {
+	g := s.gitTool()
+	if g == nil {
+		return "", errnoNotebook("文件服务未绑定 git")
+	}
+	return g.DiffFile(fileRel, from, to)
+}
+
+// ListFileVersions 列出该文件在最近一层目录仓中的版本。
+func (s *Service) ListFileVersions(fileRel string, limit int) (file.FileHistory, error) {
+	g := s.gitTool()
+	if g == nil {
+		return file.FileHistory{}, errnoNotebook("文件服务未绑定 git")
+	}
+	return g.FileHistory(fileRel, limit)
+}
+
 // ListDirVersions 列出目录版本。
 func (s *Service) ListDirVersions(dirRel string, limit int) (DirVersionStatus, error) {
 	g := s.gitTool()

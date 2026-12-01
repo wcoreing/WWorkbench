@@ -44,12 +44,33 @@ func TestPinRestoreWorkflowIgnoresLog(t *testing.T) {
 	if c2.Hash == c1.Hash {
 		t.Fatal("expected new commit")
 	}
+	patch, err := Diff(dir, c1.Hash, c2.Hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(patch, "-v1") || !strings.Contains(patch, "+v2") {
+		t.Fatalf("diff=%s", patch)
+	}
+	filePatch, err := DiffFile(dir, c1.Hash, c2.Hash, "SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(filePatch, "SKILL.md") || !strings.Contains(filePatch, "+v2") {
+		t.Fatalf("file diff=%s", filePatch)
+	}
 	log, err := Log(dir, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(log) < 2 {
 		t.Fatalf("log=%d", len(log))
+	}
+	skillLog, err := LogPath(dir, "SKILL.md", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skillLog) < 2 {
+		t.Fatalf("skill log=%d", len(skillLog))
 	}
 	if _, err := Restore(dir, c1.Hash, "restore v1", opt); err != nil {
 		t.Fatal(err)

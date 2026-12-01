@@ -21,6 +21,8 @@ type BodyExtras struct {
 	TrustedOps string
 	Scripts    string
 	Resources  string
+	// Evolve 自进化：里程碑经验直接写入并提交目录版本，不再询问。
+	Evolve bool
 }
 
 type frontmatter struct {
@@ -32,6 +34,8 @@ type frontmatter struct {
 	Intent      string `yaml:"intent,omitempty"`
 	Description string `yaml:"description,omitempty"`
 	Bind        string `yaml:"bind,omitempty"`
+	// Evolve 自进化开关。true 时里程碑经验免询问写入，并提交目录版本。
+	Evolve bool `yaml:"evolve,omitempty"`
 }
 
 // 资源 kind（登记在 ## 资源）。
@@ -44,7 +48,7 @@ const (
 
 // ExtractBodyExtras 从正文抽出经验/脚本/资源等段落。
 func ExtractBodyExtras(content string) BodyExtras {
-	_, body, ok := splitFrontmatter(content)
+	fm, body, ok := splitFrontmatter(content)
 	if !ok {
 		body = content
 	}
@@ -53,7 +57,30 @@ func ExtractBodyExtras(content string) BodyExtras {
 		TrustedOps: extractSection(body, "已信任操作"),
 		Scripts:    extractSection(body, "脚本"),
 		Resources:  extractSection(body, "资源"),
+		Evolve:     ok && fm.Evolve,
 	}
+}
+
+// SelfEvolve 读 frontmatter evolve。缺省为关。
+func SelfEvolve(content string) bool {
+	fm, _, ok := splitFrontmatter(content)
+	return ok && fm.Evolve
+}
+
+// SetSelfEvolve 只改 frontmatter 的 evolve，正文不动。
+func SetSelfEvolve(content string, on bool) string {
+	fm, body, ok := splitFrontmatter(content)
+	if !ok {
+		fm = frontmatter{Role: "skill"}
+		body = strings.TrimLeft(content, " \t\r\n")
+	}
+	fm.Evolve = on
+	raw, err := yaml.Marshal(fm)
+	if err != nil {
+		return content
+	}
+	block := strings.TrimRight(string(raw), "\n")
+	return "---\n" + block + "\n---\n\n" + body
 }
 
 // FormatResourceLine 统一资源索引行。
@@ -112,6 +139,7 @@ func Format(p model.WorkflowDO, extras BodyExtras) string {
 	if sess := sessionFromSteps(p.Steps); sess != "" {
 		fm.Session = sess
 	}
+	fm.Evolve = extras.Evolve
 	raw, _ := yaml.Marshal(fm)
 	block := strings.TrimRight(string(raw), "\n")
 

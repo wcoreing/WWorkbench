@@ -1,6 +1,7 @@
 package workbenchtools
 
 import (
+	"strings"
 	"testing"
 
 	"WWorkbench/internal/model"
@@ -27,6 +28,20 @@ func TestTextAlreadyInSection(t *testing.T) {
 	}
 	if textAlreadyInSection("（尚无沉淀；跑通或踩坑后 update_skill）", "任意") {
 		t.Fatal("placeholder section should allow append")
+	}
+}
+
+func TestDropResolvedLessons(t *testing.T) {
+	sec := "- [2026-11-15 09:00] 证书校验失败时先看系统时间\n- [2026-11-15 09:01] 宏须带 session"
+	next, dropped := dropResolvedLessons(sec, "证书校验失败")
+	if len(dropped) != 1 || strings.Contains(next, "证书") || !strings.Contains(next, "宏须带 session") {
+		t.Fatalf("next=%q dropped=%v", next, dropped)
+	}
+	if _, missed := dropResolvedLessons(sec, "失败"); len(missed) != 0 {
+		t.Fatal("short needle must not delete")
+	}
+	if _, missed := dropResolvedLessons(sec, "全新问题不存在"); len(missed) != 0 {
+		t.Fatal("unmatched resolve must not delete")
 	}
 }
 

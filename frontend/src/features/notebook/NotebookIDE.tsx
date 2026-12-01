@@ -19,6 +19,7 @@ import { NotebookMdViewToggle, type NotebookMdViewMode } from './NotebookMdViewT
 import { useGenerateNotePage } from './useGenerateNotePage'
 import { NotebookSidebar } from './NotebookSidebar'
 import { NotebookStatusBar } from './NotebookStatusBar'
+import { NoteVersionView } from './NoteVersionRail'
 import { applyNoteRoleFields } from './noteFrontmatter'
 import { DerivedViewBar } from './DerivedViewBar'
 import { linkedSourceNoteId, siblingHtmlNoteId, sourceNoteIdFromPage } from './derivedView'
@@ -27,7 +28,7 @@ import { useDerivedPageHtml } from './useDerivedPageHtml'
 import { isHtmlDocument, isMarkdownLikeLanguage } from './noteFileTypes'
 import { skillImageSrc } from './notebookAssetLinks'
 import { fileToBase64DataURL } from './notebookAssets'
-import { adoptNoteLanguage, skillEntryNoteId, toNoteDO, toSummary } from './noteModel'
+import { adoptNoteLanguage, skillEntryNoteId, skillNameFromNoteId, toNoteDO, toSummary } from './noteModel'
 import { findNotebookSubtree, buildNotebookTree } from './notebookTree'
 import { useNotebookAssetIngress } from './useNotebookAssetIngress'
 import { useMdSplitScroll } from './useMdSplitScroll'
@@ -432,6 +433,24 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
     [t],
   )
 
+  const toggleEvolve = useCallback(async () => {
+    const cur = noteRef.current
+    if (!cur) return
+    const name = skillNameFromNoteId(cur.id)
+    if (!name) return
+    const on = !/^[ \t]*evolve:[ \t]*true[ \t]*$/m.test(cur.content)
+    try {
+      const res = await api.setSkillEvolve(name, on)
+      if (res.content && noteRef.current?.id === cur.id) {
+        setNote({ ...noteRef.current, content: res.content })
+        setSaveStatus('saved')
+      }
+      notify.success(on ? t('notebook.selfEvolveOn') : t('notebook.selfEvolveOff'))
+    } catch (e) {
+      notify.error((e as Error).message)
+    }
+  }, [t])
+
   const revealPath = useCallback(async (rel: string) => {
     try {
       await api.revealNotebookPath(rel)
@@ -456,8 +475,9 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
   }, [note?.id])
   const isImage = note?.language === 'image'
   const showPage = mdLike && mdViewMode === 'page' && Boolean(derivedPageId)
-  const showEditor = Boolean(note) && !isImage && !showPage && (!mdLike || mdViewMode !== 'preview')
-  const showPreview = Boolean(note) && !isImage && !showPage && mdLike && mdViewMode !== 'source'
+  const showVersions = Boolean(note) && mdViewMode === 'versions'
+  const showEditor = Boolean(note) && !isImage && !showPage && !showVersions && (!mdLike || mdViewMode !== 'preview')
+  const showPreview = Boolean(note) && !isImage && !showPage && !showVersions && mdLike && mdViewMode !== 'source'
   const pageHtml = useDerivedPageHtml(showPage, derivedPageId)
   const generateNoteId = pairedSourceId || (mdLike && note ? note.id : '')
   const { generating, generate } = useGenerateNotePage(generateNoteId)
@@ -549,6 +569,12 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
     <div className="notebook-ide-empty">{emptyHint || t('notebook.idePickFile')}</div>
   )
 
+  const versionedMain = showVersions && note ? (
+    <NoteVersionView noteId={note.id} onRestored={() => void openNote(note.id)} />
+  ) : (
+    <div className="notebook-ide-main">{editorPane}</div>
+  )
+
   if (!scopeRootId && !hideTree) {
     return (
       <section className={`notebook-ide ${className}`.trim()}>
@@ -565,6 +591,16 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
           {scopeLabel ? ` · ${scopeLabel}` : ''}
         </h3>
         <div className="notebook-ide-actions">
+          {note && skillNameFromNoteId(note.id) ? (
+            <button
+              type="button"
+              className={`wn-btn wn-btn-xs ${/^[ \t]*evolve:[ \t]*true[ \t]*$/m.test(note.content) ? 'wn-btn-primary' : 'wn-btn-ghost'}`}
+              title={t('notebook.selfEvolveOn')}
+              {...pressProps(() => void toggleEvolve())}
+            >
+              {t('notebook.selfEvolve')}
+            </button>
+          ) : null}
           {note && htmlDoc && !pairedSourceId ? (
             <button
               type="button"
@@ -574,11 +610,17 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
               {showHtmlPage ? t('notebook.viewHtmlSource') : t('notebook.viewHtmlPage')}
             </button>
           ) : null}
-          {note && (mdLike || pairedSourceId) ? (
+          {note ? (
             <NotebookMdViewToggle
-              mode={pairedSourceId ? 'page' : mdViewMode}
+              mode={
+                !mdLike && !pairedSourceId && mdViewMode !== 'versions'
+                  ? 'source'
+                  : pairedSourceId && mdViewMode !== 'versions'
+                    ? 'page'
+                    : mdViewMode
+              }
               onChange={(mode) => {
-                if (pairedSourceId && mode !== 'page') {
+                if (pairedSourceId && mode !== 'page' && mode !== 'versions') {
                   setMdViewMode(mode)
                   void openNote(pairedSourceId)
                   return
@@ -586,6 +628,7 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
                 setMdViewMode(mode)
               }}
               showPage={Boolean(derivedPageId)}
+              showMarkdown={mdLike || Boolean(pairedSourceId)}
               onGenerate={generateNoteId ? () => void generate() : undefined}
               generating={generating}
             />
@@ -603,7 +646,7 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
 
       {hideTree ? (
         <div className="notebook-ide-body is-editor-only">
-          <div className="notebook-ide-main">{editorPane}</div>
+          {versionedMain}
         </div>
       ) : !scopeExists ? (
         <div className="notebook-ide-empty">{emptyHint || t('notebook.noNotes')}</div>
@@ -635,7 +678,7 @@ export const NotebookIDE = forwardRef<NotebookIDEHandle, Props>(function Noteboo
               refreshing={refreshing}
             />
           </aside>
-          <div className="notebook-ide-main">{editorPane}</div>
+          {versionedMain}
         </div>
       )}
     </section>

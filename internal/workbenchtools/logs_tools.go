@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"WWorkbench/internal/contextfold"
 	"WWorkbench/internal/logs"
 )
 
@@ -55,10 +56,7 @@ func toolFetchLogs(ctx context.Context, d *Deps, raw json.RawMessage) ToolResult
 	if err != nil {
 		return Fail(err.Error())
 	}
-	if len(text) > 12000 {
-		text = text[len(text)-12000:]
-		text = "…(已截断)\n" + text
-	}
+	text = contextfold.FoldLog(text, "日志 "+src.Name+" · logSourceId="+id+" · tail 已取，更早内容请加大 tail 或到日志中心看")
 	return OKData(map[string]interface{}{
 		"logSourceId": id,
 		"name":        src.Name,

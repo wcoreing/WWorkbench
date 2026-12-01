@@ -15,6 +15,14 @@ type CloseLearningEpisodeArgs struct {
 	Intent      string   `json:"intent"`
 }
 
+// SummarizeSkill 项目「总结经验」：未收口经验一次 update_skill 后收口。
+func (s *Service) SummarizeSkill(name, projectID string) ApiResult[map[string]interface{}] {
+	if s.toolsRegistry == nil {
+		return ErrResult[map[string]interface{}](errno.New(errno.CodeInvalidArg, "工具注册表未就绪", ""))
+	}
+	return toolResMap(workbenchtools.SummarizeSkill(s.toolsRegistry.Deps(), name, projectID))
+}
+
 // CloseLearningEpisode 成长卡确认后收口（写 Skill + 关 Episode）。
 func (s *Service) CloseLearningEpisode(in CloseLearningEpisodeArgs) ApiResult[map[string]interface{}] {
 	if s.toolsRegistry == nil {

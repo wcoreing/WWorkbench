@@ -275,44 +275,42 @@ export function ProjectWorkbench() {
       }))
   }, [draft.links])
 
-  /** 总结经验：交给助手把稳定步骤写回项目 Skill。 */
-  const distillSkill = () => {
+  const skillDirForDraft = () => {
     const projectName = draft.name.trim()
-    if (!projectName && !draft.localPath) {
-      notify.error(t('project.smartNeedPath'))
-      return
-    }
     const skillDir = projectNotebookDir(
       projectName || draft.localPath.split(/[/\\]/).filter(Boolean).pop() || 'untitled',
     )
-    const skillPath = `${skillDir}/SKILL.md`
-    const mentions = projectMentions()
-    const linkedSkills = normalizeLinks(draft.links)
-      .filter((l) => l.kind === 'skill')
-      .map((l) => l.id)
-    const skills = linkedSkills.length ? linkedSkills : [skillDir]
-    const name = projectName || skillDir
-    openAgentDraft({
-      mentions,
-      skillIds: skills,
-      mode: 'agent',
-      autoSend: true,
-      message: t('project.distillMsg', {
-        name,
-        skillDir,
-        skillPath,
-        skillHint: linkedSkills.length
-          ? linkedSkills.map((id) => `get_skill → update_skill(name=${id})`).join('；')
-          : t('project.distillNoSkillHint', { skillDir }),
-      }),
-    })
-    const already = linkedSkills.some((id) => id === skillPath || id === skillDir)
-    if (!already) {
+    const linked = normalizeLinks(draft.links).find((l) => l.kind === 'skill')
+    const name = linked ? linked.id.replace(/\/SKILL\.md$/i, '') : skillDir
+    return { skillDir, skillPath: `${skillDir}/SKILL.md`, name }
+  }
+
+  const tidySkill = () => {
+    if (!draft.name.trim() && !draft.localPath) {
+      notify.error(t('project.smartNeedPath'))
+      return
+    }
+    const projectName = draft.name.trim() || draft.localPath.split(/[/\\]/).filter(Boolean).pop() || 'untitled'
+    const { skillDir, skillPath, name } = skillDirForDraft()
+    const linked = normalizeLinks(draft.links).some((l) => l.kind === 'skill')
+    if (!linked) {
       setDraft((d) => ({
         ...d,
         links: normalizeLinks([...d.links, { kind: 'skill', id: skillPath, label: skillDir }]),
       }))
     }
+    openAgentDraft({
+      mentions: [],
+      skillIds: [name],
+      message: t('project.distillMsg', {
+        name: projectName,
+        skillDir,
+        skillPath,
+        skillHint: linked ? t('project.distillHasSkillHint') : t('project.distillNoSkillHint', { skillDir }),
+      }),
+      autoSend: true,
+      mode: 'agent',
+    })
     notify.success(t('project.distillHanded'))
   }
 
@@ -585,7 +583,7 @@ export function ProjectWorkbench() {
                   <button type="button" className="wn-btn wn-btn-primary wn-btn-sm" disabled={busy || !draft.localPath} {...pressProps(() => void save())}>
                     {t('project.save')}
                   </button>
-                  <button type="button" className="wn-btn wn-btn-sm wn-btn-tool" disabled={busy} {...pressProps(distillSkill)}>
+                  <button type="button" className="wn-btn wn-btn-sm wn-btn-tool" disabled={busy} {...pressProps(tidySkill)}>
                     {t('project.distill')}
                   </button>
                   <button

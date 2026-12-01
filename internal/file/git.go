@@ -26,6 +26,16 @@ type FileRevision struct {
 	Dirty   bool   `json:"dirty"`
 }
 
+// FileHistory 文件所属目录仓的版本。未建仓时 Enabled 为 false，Repo 是可启用的父目录。
+type FileHistory struct {
+	Rel     string     `json:"rel"`
+	Repo    string     `json:"repo,omitempty"`
+	Enabled bool       `json:"enabled"`
+	Head    string     `json:"head,omitempty"`
+	Working bool       `json:"working"`
+	Commits []Revision `json:"commits"`
+}
+
 // RevisionStatus 某相对目录的版本时间轴。
 type RevisionStatus struct {
 	Rel     string     `json:"rel"`
@@ -201,6 +211,69 @@ func (g *Git) FileRevision(fileRel string) (FileRevision, error) {
 	return out, nil
 }
 
+// FileHistory 沿父目录找到已有仓库，返回该仓库的版本。点选后的 diff 仍只针对这个文件。
+func (g *Git) FileHistory(fileRel string, limit int) (FileHistory, error) {
+	abs, rel, err := g.abs(fileRel)
+	if err != nil {
+		return FileHistory{}, err
+	}
+	root, err := filepath.Abs(g.root)
+	if err != nil {
+		return FileHistory{}, err
+	}
+	out := FileHistory{Rel: rel, Commits: []Revision{}}
+	repo, ok := repoContaining(root, abs)
+	if !ok {
+		out.Repo = enableTarget(abs, rel)
+		return out, nil
+	}
+	repoRel, err := filepath.Rel(root, repo)
+	if err != nil {
+		return FileHistory{}, err
+	}
+	out.Repo = filepath.ToSlash(repoRel)
+	out.Enabled = true
+	st, err := dirgit.StatusOf(repo, 1)
+	if err != nil {
+		return FileHistory{}, err
+	}
+	out.Head = st.Head
+	fileInRepo, err := filepath.Rel(repo, abs)
+	if err != nil {
+		return FileHistory{}, err
+	}
+	fileInRepo = filepath.ToSlash(fileInRepo)
+	commits, err := dirgit.Log(repo, limit)
+	if err != nil {
+		return FileHistory{}, err
+	}
+	if fileInRepo == "." || fileInRepo == "" {
+		out.Working = st.Working
+	} else {
+		_, dirty, stampErr := dirgit.FileStamp(repo, fileInRepo)
+		if stampErr != nil {
+			return FileHistory{}, stampErr
+		}
+		out.Working = dirty
+	}
+	out.Commits = make([]Revision, 0, len(commits))
+	for _, c := range commits {
+		out.Commits = append(out.Commits, fromCommit(c))
+	}
+	return out, nil
+}
+
+func enableTarget(abs, rel string) string {
+	if st, err := os.Stat(abs); err == nil && st.IsDir() {
+		return rel
+	}
+	parent := filepath.ToSlash(filepath.Dir(filepath.FromSlash(rel)))
+	if parent == "." {
+		return ""
+	}
+	return parent
+}
+
 func repoContaining(root, abs string) (string, bool) {
 	root = filepath.Clean(root)
 	dir := filepath.Clean(abs)
@@ -220,6 +293,32 @@ func repoContaining(root, abs string) (string, bool) {
 		}
 		dir = parent
 	}
+}
+
+// DiffFile 本件相对某版本的补丁。to 为空时对比工作区。未建仓时 Enabled 为 false 并返回错误。
+func (g *Git) DiffFile(fileRel, from, to string) (string, error) {
+	rev, err := g.FileRevision(fileRel)
+	if err != nil {
+		return "", err
+	}
+	if !rev.Enabled || rev.Repo == "" {
+		return "", errno.New(errno.CodeInvalidArg, "此文件尚未启用版本", fileRel)
+	}
+	repoAbs, _, err := g.dir(rev.Repo)
+	if err != nil {
+		return "", err
+	}
+	fileInRepo := strings.TrimPrefix(filepath.ToSlash(fileRel), rev.Repo+"/")
+	return dirgit.DiffFile(repoAbs, from, to, fileInRepo)
+}
+
+// Diff 两版之间的补丁。to 为空时对比 HEAD。
+func (g *Git) Diff(rel, from, to string) (string, error) {
+	abs, _, err := g.dir(rel)
+	if err != nil {
+		return "", err
+	}
+	return dirgit.Diff(abs, from, to)
 }
 
 // Show 读取某版本中的相对文件。

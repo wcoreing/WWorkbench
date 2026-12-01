@@ -21,6 +21,7 @@ type UpdateSkillArgs struct {
 	Description   string                 `json:"description"`
 	Intent        string                 `json:"intent"`
 	Lessons       string                 `json:"lessons"`       // 追加到 ## 经验
+	Resolve       string                 `json:"resolve"`       // 已解决的问题：从 ## 经验删掉匹配条目
 	TrustedOp     string                 `json:"trustedOp"`     // 追加到 ## 已信任操作（确认弹窗信任）
 	Script        string                 `json:"script"`        // 追加脚本正文（不含围栏时可自动包）
 	ScriptLang    string                 `json:"scriptLang"`    // bash|sql|…，默认 bash
@@ -44,7 +45,7 @@ func toolUpdateSkill(_ context.Context, d *Deps, raw json.RawMessage) ToolResult
 		return Fail("不能更新内置 cms_new_article")
 	}
 	if !updateSkillHasPayload(in) {
-		return Fail("请至少提供 lessons / script / resourcePaths / steps / description / title 之一")
+		return Fail("请至少提供 lessons / resolve / script / resourcePaths / steps / description / title 之一")
 	}
 	return UpdateSkillNow(d, in)
 }
@@ -57,7 +58,7 @@ func UpdateSkillConfirmed(_ context.Context, d *Deps, argsJSON string) ToolResul
 }
 
 func updateSkillHasPayload(in UpdateSkillArgs) bool {
-	if strings.TrimSpace(in.Lessons) != "" || strings.TrimSpace(in.Script) != "" || strings.TrimSpace(in.TrustedOp) != "" {
+	if strings.TrimSpace(in.Lessons) != "" || strings.TrimSpace(in.Resolve) != "" || strings.TrimSpace(in.Script) != "" || strings.TrimSpace(in.TrustedOp) != "" {
 		return true
 	}
 	if updateSkillWantResources(in) {
@@ -184,6 +185,14 @@ func UpdateSkillNow(d *Deps, in UpdateSkillArgs) ToolResult {
 	}
 
 	stamp := time.Now().Format("2006-01-02 15:04")
+	var lessonsRemoved []string
+	if resolve := strings.TrimSpace(in.Resolve); resolve != "" {
+		next, dropped := dropResolvedLessons(extras.Lessons, resolve)
+		if len(dropped) > 0 {
+			extras.Lessons = next
+			lessonsRemoved = dropped
+		}
+	}
 	lessonsAdded := false
 	if lesson := strings.TrimSpace(in.Lessons); lesson != "" {
 		if !textAlreadyInSection(extras.Lessons, lesson) {
@@ -245,11 +254,15 @@ func UpdateSkillNow(d *Deps, in UpdateSkillArgs) ToolResult {
 	previewContent := docfmt.Format(cur, extras)
 	contentSame := !created && existingContent != "" &&
 		normalizeSkillContent(existingContent) == normalizeSkillContent(previewContent)
-	if contentSame && !wantResources && !lessonsAdded && !scriptAdded && !trustedAdded {
+	if contentSame && !wantResources && !lessonsAdded && !scriptAdded && !trustedAdded && len(lessonsRemoved) == 0 {
+		note := "内容无实质变更，跳过写盘与版本；list_skill_versions 可回看。"
+		if strings.TrimSpace(in.Resolve) != "" {
+			note = "resolve 未命中已有经验，未删除；内容无实质变更，跳过写盘与版本。"
+		}
 		out := map[string]interface{}{
 			"ok": true, "updated": false, "skipped": true,
 			"noteId": noteID, "workflow": cur,
-			"note": "内容无实质变更，跳过写盘与版本；list_skill_versions 可回看。",
+			"note": note,
 		}
 		if st, e := d.Skills.ListVersions(name, 1); e == nil && len(st.Commits) > 0 {
 			out["version"] = st.Commits[0]
@@ -258,6 +271,7 @@ func UpdateSkillNow(d *Deps, in UpdateSkillArgs) ToolResult {
 	}
 
 	var beforeVer interface{}
+	var beforeHash string
 	var beforePinErr string
 	if !created && existingContent != "" {
 		msg := "写前检查点"
@@ -268,6 +282,7 @@ func UpdateSkillNow(d *Deps, in UpdateSkillArgs) ToolResult {
 			beforePinErr = pinErr.Error()
 		} else {
 			beforeVer = v
+			beforeHash = v.Hash
 		}
 	}
 
@@ -329,7 +344,16 @@ func UpdateSkillNow(d *Deps, in UpdateSkillArgs) ToolResult {
 		"ok": true, "updated": true, "skipped": false,
 		"workflow": cur, "noteId": savedNoteID,
 		"attached": attached,
-		"note":     "已写前打版本并更新 Skill；list_skill_versions / restore_skill_version 可回滚；下次 get_skill 即生效。",
+		"note":     "已更新 Skill。diff 是相对写前检查点的 git diff；list_skill_versions / restore_skill_version 可回滚。",
+	}
+	if beforeHash != "" {
+		if patch, derr := d.Skills.Diff(name, beforeHash, "HEAD"); derr == nil && strings.TrimSpace(patch) != "" {
+			out["diff"] = patch
+		}
+	}
+	if len(lessonsRemoved) > 0 {
+		out["removed"] = len(lessonsRemoved)
+		out["removedLessons"] = lessonsRemoved
 	}
 	if beforeVer != nil {
 		out["beforeVersion"] = beforeVer

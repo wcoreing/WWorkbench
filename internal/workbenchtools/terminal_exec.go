@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"WWorkbench/internal/contextfold"
 	"WWorkbench/internal/errno"
 	"WWorkbench/internal/model"
 	"WWorkbench/internal/terminal"
@@ -102,10 +103,7 @@ func execSSHArgv(ctx context.Context, d *Deps, host model.SSHHostDO, argv []stri
 		if r.err != nil && text == "" {
 			return "", errno.Wrap(errno.CodeConnFailed, "命令执行失败", r.err)
 		}
-		if len(text) > 64*1024 {
-			text = text[:64*1024] + "\n…(输出已截断)"
-		}
-		return text, nil
+		return contextfold.FoldCommandOutput(text, cmdline), nil
 	}
 }
 
@@ -127,8 +125,5 @@ func execLocalArgv(ctx context.Context, argv []string, timeoutSec int) (string, 
 	if err != nil && text == "" {
 		return "", errno.Wrap(errno.CodeConnFailed, "本机命令执行失败", err)
 	}
-	if len(text) > 64*1024 {
-		text = text[:64*1024] + "\n…(输出已截断)"
-	}
-	return text, nil
+	return contextfold.FoldCommandOutput(text, strings.Join(argv, " ")), nil
 }

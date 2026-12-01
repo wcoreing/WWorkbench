@@ -18,10 +18,11 @@ const maxStageSSHHosts = 3
 
 // OpenProjectStageOpts 打开可控舞台参数。
 type OpenProjectStageOpts struct {
-	ID        string
-	LocalPath string
-	Intent    string
-	Source    string // ui | mcp | cursor
+	ID           string
+	LocalPath    string
+	Intent       string
+	SinceVersion string
+	Source       string // ui | mcp | cursor
 }
 
 // NormalizeLocalPath 绝对化并 Clean 本机路径。
@@ -207,10 +208,6 @@ func OpenProjectStage(d *Deps, opts OpenProjectStageOpts) (model.OpenWorkbenchPr
 		d.Radar.EmitAsset(workbench.RadarDomainProject, "project", op, p.ID, writeID, p.Name, false)
 	}
 
-	if digest := BuildLearningDigest(d, p.ID); digest != nil {
-		out.LearningDigest = digest
-	}
-
 	noteParts := []string{}
 	if created {
 		noteParts = append(noteParts, "已自动创建项目")
@@ -223,13 +220,13 @@ func OpenProjectStage(d *Deps, opts OpenProjectStageOpts) (model.OpenWorkbenchPr
 	if syncSum.Error != "" && !syncSum.OK {
 		noteParts = append(noteParts, "对话同步："+syncSum.Error)
 	}
-	if out.LearningDigest != nil {
-		nOpen := len(out.LearningDigest.OpenEpisodes)
-		nLes := len(out.LearningDigest.Lessons)
-		nTrust := len(out.LearningDigest.TrustedOps)
-		if nOpen > 0 || nLes > 0 || nTrust > 0 {
-			noteParts = append(noteParts, "learningDigest 已注入（经验/信任/未收口回合）")
+	if digest := BuildLearningDigest(d, p.ID); digest != nil {
+		if strings.TrimSpace(opts.SinceVersion) != "" && opts.SinceVersion == digest.Version {
+			noteParts = append(noteParts, "learningDigest 未变")
+		} else if len(digest.OpenEpisodes) > 0 || len(digest.Lessons) > 0 || len(digest.TrustedOps) > 0 || len(digest.Pins) > 0 || digest.Focus != "" {
+			noteParts = append(noteParts, "learningDigest 已注入（经验/信任/未收口回合/钉约束）")
 		}
+		out.LearningDigest = CollapseDigest(digest, opts.SinceVersion)
 	}
 	out.Note = strings.Join(noteParts, "；")
 
@@ -246,10 +243,11 @@ func OpenProjectStage(d *Deps, opts OpenProjectStageOpts) (model.OpenWorkbenchPr
 
 func toolOpenProjectStage(_ context.Context, d *Deps, raw json.RawMessage) ToolResult {
 	var in struct {
-		ID        string `json:"id"`
-		ProjectID string `json:"projectId"`
-		LocalPath string `json:"localPath"`
-		Intent    string `json:"intent"`
+		ID           string `json:"id"`
+		ProjectID    string `json:"projectId"`
+		LocalPath    string `json:"localPath"`
+		Intent       string `json:"intent"`
+		SinceVersion string `json:"sinceVersion"`
 	}
 	_ = json.Unmarshal(raw, &in)
 	id := strings.TrimSpace(in.ID)
@@ -257,10 +255,11 @@ func toolOpenProjectStage(_ context.Context, d *Deps, raw json.RawMessage) ToolR
 		id = strings.TrimSpace(in.ProjectID)
 	}
 	out, err := OpenProjectStage(d, OpenProjectStageOpts{
-		ID:        id,
-		LocalPath: in.LocalPath,
-		Intent:    in.Intent,
-		Source:    "mcp",
+		ID:           id,
+		LocalPath:    in.LocalPath,
+		Intent:       in.Intent,
+		SinceVersion: in.SinceVersion,
+		Source:       "mcp",
 	})
 	if err != nil {
 		return Fail(err.Error())
@@ -285,16 +284,17 @@ func toolOpenProjectStage(_ context.Context, d *Deps, raw json.RawMessage) ToolR
 func registerOpenProjectStageTool(r *Registry) {
 	r.add(ToolDef{
 		Name: workbench.CapOpenProjectStage,
-		Description: "对齐当前项目：记下项目、写入 Cursor 规则、同步对话、返回至多 3 个已钉 SSH。不切换界面。" +
+		Description: "对齐当前项目并返回 learningDigest（含 version，未变传 sinceVersion）。不切换界面。" +
 			"传 id 或 localPath；localPath 无匹配项目时自动建项（拒绝 / 与 $HOME）。须 intent。" +
 			"仅动手意图（SSH/部署/查生产/改机/shell）调用；纯读码/改 UI 勿为对齐而调用。localPath=工作区根绝对路径。",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"id":        map[string]interface{}{"type": "string", "description": "已存项目 id"},
-				"projectId": map[string]interface{}{"type": "string", "description": "与 id 同义"},
-				"localPath": map[string]interface{}{"type": "string", "description": "本机工作区根绝对路径；无项目则自动创建"},
-				"intent":    intentProp(),
+				"id":           map[string]interface{}{"type": "string", "description": "已存项目 id"},
+				"projectId":    map[string]interface{}{"type": "string", "description": "与 id 同义"},
+				"localPath":    map[string]interface{}{"type": "string", "description": "本机工作区根绝对路径；无项目则自动创建"},
+				"intent":       intentProp(),
+				"sinceVersion": map[string]interface{}{"type": "string", "description": "已持有的 learningDigest.version；相同则不展开经验正文"},
 			},
 			"required": []string{"intent"},
 		},

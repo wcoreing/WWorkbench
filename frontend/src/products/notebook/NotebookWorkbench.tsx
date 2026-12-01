@@ -153,8 +153,9 @@ export function NotebookWorkbench() {
     return id
   }, [activeNote, noteMdLike, pairedSourceId, summaries])
   const showDerivedInline = noteMdLike && mdViewMode === 'page' && Boolean(derivedPageId)
-  const showNoteEditor = Boolean(activeNote) && !showDerivedInline && (!noteMdLike || mdViewMode !== 'preview')
-  const showNotePreview = Boolean(activeNote) && !showDerivedInline && noteMdLike && mdViewMode !== 'source'
+  const showVersions = Boolean(activeNote) && mdViewMode === 'versions'
+  const showNoteEditor = Boolean(activeNote) && !showVersions && !showDerivedInline && (!noteMdLike || mdViewMode !== 'preview')
+  const showNotePreview = Boolean(activeNote) && !showVersions && !showDerivedInline && noteMdLike && mdViewMode !== 'source'
   useEffect(() => {
     if (pairedSourceId) setMdViewMode('page')
   }, [activeNote?.id])

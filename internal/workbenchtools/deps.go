@@ -5,6 +5,7 @@ import (
 
 	"WWorkbench/internal/browser"
 	"WWorkbench/internal/conn"
+	"WWorkbench/internal/cursorcloud"
 	"WWorkbench/internal/desktop"
 	dockersvc "WWorkbench/internal/docker"
 	"WWorkbench/internal/meta"
@@ -32,6 +33,8 @@ type Deps struct {
 	Meta        *meta.Service
 	Queries     *query.Service
 	Store       *store.Store
+	// CursorJobs 出队真源：配了 Redis 用云；nil 时回退 Store SQLite。
+	CursorJobs  cursorcloud.JobStore
 	Notebook    *notebook.Service
 	// Skills 方法包领域接口；list/get/pin/export 优先走这里。Notebook 仍用于账本/附件等产品能力。
 	Skills skill.Store

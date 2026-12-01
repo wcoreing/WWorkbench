@@ -63,6 +63,8 @@ type Service struct {
 	pluginPacks   *pluginpack.Manager
 	browserBridge *browser.Bridge
 	agentBrowser  *browser.AgentBrowserExecutor
+	cursorCloud   *cursorCloudRuntime
+	muCursorCloud sync.Mutex
 }
 
 // NewService 创建应用服务。
@@ -114,6 +116,7 @@ func (s *Service) Startup(ctx context.Context) {
 	s.wireEnvEvents()
 	s.startBrowserBridge() // 须在 wireAgentRunner 前，Deps.Browser 才能注入工具
 	s.wireAgentRunner()
+	s.applyCursorCloudFromSettings()
 	s.ensureCursorUserProjectStageRuleOnStart()
 }
 
@@ -123,6 +126,7 @@ func (s *Service) Shutdown(ctx context.Context) {
 	s.mcpMu.Lock()
 	_ = s.stopMCPLocked()
 	s.mcpMu.Unlock()
+	s.stopCursorCloud()
 
 	if s.logFollow != nil {
 		s.logFollow.CloseAll()

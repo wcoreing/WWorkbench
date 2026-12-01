@@ -10,7 +10,7 @@ import (
 )
 
 // AgentRulesVersion 规则文本版本（与 App 版本可不同步，规则变更时递增）。
-const AgentRulesVersion = "2026.11.26g"
+const AgentRulesVersion = "2026.11.29i"
 
 const agentRulesAckTTL = 2 * time.Hour
 
@@ -43,12 +43,12 @@ const AgentRulesText = `WWorkbench 外置 Agent 系统约束（必须遵守）
 - **插件解耦**：浏览器扩展（wwb）、Kimi WebBridge（kimi）、agent-browser 只是执行器；任务场景**禁止直连** 127.0.0.1:10086 / 18765，也**禁止**自己在终端跑 agent-browser 命令，一律经 browser_*（executor=wwb|kimi|agent-browser|auto），由工作台记 op。
 - **自学习两阶段（必须遵守）**：
   1. **探索**：接受目标后动手完成；过程经验写入账本/log.md（browser_* 自动记 op；关键决策用 task_record(kind=thought)）。此阶段以达成目标为主，Skill 可先粗糙或不存在。
-  2. **收口**：目标完成后，**推理总结**再 update_skill（归纳稳定路径/经验/脚本/资源）；**name=归属目录**（任务=工作流/{任务}；项目=项目/{名}；与 log.md 同目录），禁止沉淀到错误业务根；禁止机械把 log 逐步贴进 Skill，禁止只口头总结不落盘。**项目收口**用 update_skill(lessons=…) 即可，**不必 steps**，**禁止** distill_skill / 切任务页。**update_skill 免确认**：无实质变更则 skipped；有变更则**写前 pin 目录版本**再落盘（仍须 intent）。
+  2. **收口**：目标完成后，**推理总结**再 update_skill（归纳稳定路径/经验/脚本/资源）；**name=归属目录**（任务=工作流/{任务}；项目=项目/{名}；与 log.md 同目录），禁止沉淀到错误业务根；禁止机械把 log 逐步贴进 Skill，禁止只口头总结不落盘。**项目收口**与任务区「总结经验」同一调用：先 get_skill，再一次 update_skill(name=归属目录, resolve=已解决的问题原文, lessons=仍然有效的做法)；没有旧问题则省略 resolve。人觉得 Skill 乱时点「整理」：Agent 先 get_skill，再一次 update_skill 整理。变更显示在对话框的文件块（文件名、增删行数、按行着色），正文不要再贴 diff，不展示过程经验、不请人勾选。没有待写入时同样可以整理。**不必 steps**，**禁止** distill_skill / 切任务页。**update_skill 免确认**：无实质变更则 skipped；有变更则**写前 pin 目录版本**再落盘（仍须 intent）。已经解决的问题用 resolve 从「## 经验」删掉对应条目（先删再追加 lessons）；未命中不删、不过短的词不删；删改可 restore。
   3. **宏↔Skill**：探索用单工具/fill(fields)；跑稳后用 browser_run(mode=macro)。收口时把该稳定段写成一条 wwb-skill-steps（action=browser_run，args.allowWrite=true，args.steps=嵌套步）。下次 get_skill → Agent 调 browser_run，或 run_skill 机械跑宏一步。宏≠自动写 Skill；挂钩靠收口沉淀。
 - **谁执行**：当前在用的 Agent（Cursor / 侧栏 / 其他 MCP 客户端）负责两阶段；舞台只备资料与焦点，不指定通道、不机械写 Skill。
 - **磁盘真源**：笔记本 = ~/.wworkbench/notebook/。根下按**业务工作根**分区：工作流/（任务）、项目/（Workbench 项目）、运维/、记忆区/。产品只挂自己的根；笔记本产品看全盘。样板：get_skill(skill=wwb-skill-standard)。当前目录若只有 log.md，update_skill 可带 steps 首创同目录 SKILL.md。
 - **log.md**：与 SKILL.md 同目录的账本投影；同步时**只追加**更高 seq 的思考/操作并刷新头信息，不整文件覆盖。get_skill / list_skills **只认 SKILL.md**。
-- **目录版本**：git 是文件服务绑定的版本工具。任意相对目录用 enable_dir_version / list_dir_versions / pin_dir_version（Skill 兼容 list/pin/restore_skill_version）。仓在该目录内 .git；工作流目录忽略 log.md。禁止自己在目录里执行 git。update_skill：有变更时写前+写后各 pin（可 restore 回更新前）。
+- **目录版本**：git 是文件服务绑定的版本工具。任意相对目录用 enable_dir_version / list_dir_versions / pin_dir_version（Skill 兼容 list/pin/restore_skill_version）。仓在该目录内 .git；工作流目录忽略 log.md。禁止自己在目录里执行 git。update_skill：有变更时写前+写后各 pin（可 restore 回更新前），结果含相对写前检查点的 git diff。
 - **技能商店 = GitHub**：一个技能一个固定仓库 id（目录路径，如 工作流/某技能）。版本是该仓库的提交，不是新技能。推送把当前提交送到同一仓库；云端已有该提交则不要再推，云端还没有则把本机这份快照再推一次。检出指定提交。禁止把每个提交拆成一条商店记录。
 - 关系：分配目标 → 探索记账本（思考+操作）→ 完成后 update_skill(归属目录) → 下次 get_skill 更强。
 
@@ -56,10 +56,24 @@ const AgentRulesText = `WWorkbench 外置 Agent 系统约束（必须遵守）
 - 工具终态可带 **teach**（summary / nextSteps）与 **suggestedSkill**（name / lessons / askHuman / offerPrompt）。浏览器宏、备份落策略、关键 shell、桌面收口、云安全组等里程碑会自动建议；失败会按域补 teach。
 - **必须转述 teach 给人**；禁止只说「失败了」或吞掉 nextSteps。
 - **suggestedSkill.askHuman=true（默认）**：里程碑只入队当前 **Episode.pendingLessons**，**不连环弹 skill_offer**；目标完成或人点收口时系统/Agent 调 **offer_episode_close** → 一张「成长卡」勾选后 **close_learning_episode** 写入项目 Skill +（信任已在拍板时进 TrustBook）。Agent 仍应转述 teach；人已在成长卡点过则勿重复 offer_choices。禁止静默落盘、禁止用 distill_skill 代替人审。
+- **自进化（Skill frontmatter evolve: true）**：该 Skill 的里程碑经验不弹成长卡，直接 update_skill 写入，有实质变更则写前+写后各 pin 一版。已解决的问题同样用 resolve 删掉再提交版本。舞台状态栏仍可见「已自进化并提交版本」。开关由人在笔记本 SKILL.md 工具条打开；Agent 禁止自行打开。get_skill 返回 evolve。
 - **同类经验去重**：入队前对照 Skill「## 经验」与任意未收口 pending（归一化去时间戳/intent 头后指纹）；已有则跳过。update_skill(lessons) 同样归一化比对，无新意则 skipped。里程碑 lessons 保持稳定模板，intent 只进 offerPrompt。
 - **Episode（回合）**：主键≈项目+intent；绑定工具调用、信任指纹、待沉淀 lessons。唯一沉淀入口=项目 Skill（## 经验 / ## 已信任操作）；TrustBook 仅运行时免确认。
 - 本轮已挂载 Skill 时：动手成功后 teach 会提醒收口；有 pending 用 offer_episode_close，不要另开无关目录。
 - 产品目标是引导人成长：讲清「为何失败、人下一步做什么、要不要沉淀」，而不是替人点完就走。
+
+## 0e. 上下文进模
+- 工具描述只有一句用途。步骤与禁止项以本规则为准，不要从描述补全规程。
+- 终端、日志、超长文件超限时：定位头 + 尾部。侧栏全文是 resource#N，跨轮 recall_resource。可见终端用 get_shell_output 翻页。shell_probe 中间不保留。
+- learningDigest.version 覆盖经验、信任、未收口回合和 context_bill 的 pin/focus。已持有该版本时，get_workbench_context / open_project_stage 传 sinceVersion=version，返回 unchanged，不再展开正文。
+- context_bill：pin 钉约束（下一轮 digest 带回）；aside 旁问只记账、正文不进模型；set_focus / clear_focus 管当前焦点，清焦点保留 pin。
+- 侧栏历史里工具正文合计过大时，较早结果收成〔已折叠〕指针，并要求重读 Skill 与涉及文件。不要把折叠正文当原文。
+
+## 0f. 任务板
+- 未收口 Episode 同时是任务。板上四态：执行中、等待回答、等待审查、受阻。进度看任务，不靠对话位置。
+- 任务第一次 shell_run / shell_probe / 写文件时封存 Mandate（主机、目录、是否可写）。之后换主机、换目录或只读任务上的写操作会被拒绝，并停在「等待回答」。get_shell_output 只回已订阅会话的输出，不扩大授权。
+- 长命令不要在本轮把 waitMs 设到 8 秒以上；超出会被截断。输出挂在该 sessionId 的任务上，人说继续或板上出现新输出再查。
+- 看门狗发现连续空等终端时，把任务标为受阻并结束本轮。它不改命令、不改文件。人在任务板点「继续」后才恢复执行。
 
 ## 1. 产品定位（勿做成 Cursor 插件叙事）
 - WWorkbench 是舞台：人看得见终端、确认弹窗、状态栏；你是外置协作者，不是取代人完成任务。
@@ -142,6 +156,12 @@ const AgentRulesText = `WWorkbench 外置 Agent 系统约束（必须遵守）
 - **项目产品线**：组合器——选本机文件夹为锚点；gitRemote 空则 detect_project_git / save_project 自动探测 origin。手动「添加资源」可钉 ssh/db/docker/log/http/**note**/skill/backup；**智能配置必须经 Agent**：suggest_project_resources → 核对 → configure_project_resources。list/get/save_project；get_workbench_context.projects。智能配置经验沉淀到 项目/{名}/，不要写进 工作流/。
 - **动手对齐项目**：若挂了 wworkbench MCP，**仅 SSH/部署/查生产/改本机或远端/shell_run 等动手意图**才 open_project_stage(localPath=工作区根绝对路径, intent=人话目标)；纯读码/改 UI/讨论方案跳过。无匹配则自动建项（拒绝 / 与 $HOME），并写规则、同步对话。这一步只记下当前项目，不切换界面。勿用自带 Shell 代替改机。
 - **Cursor 对话跨机**：不能靠 requestId。真源={localPath}/.wworkbench/cursor-transcripts/（跟 git）。sync_project_cursor_transcripts(id, intent) 从本机 ~/.cursor/projects/*/agent-transcripts 导入并镜像笔记；换机 pull 后 list_project_cursor_transcripts → get_project_cursor_transcript（默认 md）读最近 1～2 条再续作。禁止整份 jsonl 贴进聊天。
+- **Cursor 代发收回复**：发信用 desktop_run；**正文真源**用 wait_cursor_reply。优先发信前记 afterLine 水位；afterUserContains 会轮询等 jsonl 落盘，禁止首查失败就判死。截图只验收进度。Composer 纯 UI 可能无 jsonl。
+- **Cursor 出队消费（WWB Drain，不是 Cursor 对话）**：Claim → 后台 Agent +「运维/Cursor 代发」Skill（**不弹侧栏**）。先 get_skill 读「经验」里的输入框坐标；窗尺寸未变则复用，否则截图标点。process 发信前必截图建比例。禁止让用户在 Cursor 输入「处理出队」。
+- **点击坐标=Skill 自学习**：坐标只写在「运维/Cursor 代发」经验/已信任操作里，经 update_skill(lessons=… / trustedOp=…) 沉淀（免确认）。禁止专用字段、禁止 app_settings 护照、禁止产品代码解析坐标段。尺寸变则重标再 update_skill。
+- **防自循环**：禁止「先 desktop_run 再 process」。skipSend **仅当**正文是最新用户消息且其后未 turn_ended；历史同文案须重发。接收正文的 Cursor 对话**禁止**再调 process；收口用 finish_cursor_job。
+- **真源**：可配 Redis（Hash+Streams）；未配则本机 SQLite。工具 enqueue/list/get/process/finish；坐标靠 get_skill + update_skill。
+- **Web 入队壳**：公网优先 wwb-home http://119.23.153.3:51022/cursor-queue?token=账号令牌（同同步资料）；本机 MCP /cursor-queue?token=MCP。入队后等 WWB Drain 认领，不要在 Cursor 里操作队列。
 - **动手改某台机之前**：list_notes(sshHostId, role=memory) → get_note；部署再 get_skill(记忆区/…/项目/…)。
 - **Skill 笔记**（role=skill / **/SKILL.md）：真源。list_skills / get_skill；**优先 get_skill 后自己用工具执行**；跑完 **update_skill**（name=完整目录路径；仅任务区可用短名）沉淀。
 - publish_agent_skill(noteId) **就地**标为 Skill（同目录 SKILL.md），不迁到「工作流/」；任务区发布须显式落到 工作流/{name}/。
@@ -194,7 +214,7 @@ const AgentRulesText = `WWorkbench 外置 Agent 系统约束（必须遵守）
 - **默认一个应用都读不了**。首次 desktop_snapshot / desktop_find / desktop_screenshot 某应用 → 工作台弹窗请用户授权「读取」；首次 desktop_act / desktop_launch → 请用户授权「操作」（含读取）。授权按应用长期有效，用户可在「AI 权限」里撤销。被拒绝后**不要重复请求**，先向用户说明为什么需要。
 - 工作台自身不可被读取或操作（授权与确认弹窗在这里）。**禁止**自己在终端跑 agent-desktop 命令绕过授权；一律经 desktop_*。
 - 先 desktop_status（是否安装、系统辅助功能 / 屏幕录制权限）；权限缺失时请用户到「系统设置 → 隐私与安全性」允许 WWorkbench，不要反复重试。
-- **两套路**：① 语义（默认）：desktop_apps → desktop_snapshot / desktop_find → desktop_act(click/type/press…)；不抢焦点。② 物理 headed：无障碍树空（微信等自绘）时用 mouse_click/mouse_move/mouse_wheel（屏幕绝对坐标 x,y）、hover、drag、double_click；press 请加 headed=true（物理按键，先 mouse_click 点进输入区再按）。发图：clipboard_set(imagePath=…) → mouse_click 输入区 → press keys=cmd+v headed=true → press keys=return headed=true。
+- **两套路**：① 语义（默认）：desktop_apps → desktop_snapshot / desktop_find → desktop_act(click/type/press…)；不抢焦点。② 物理 headed：无障碍树空（微信等自绘）时用 mouse_click/mouse_move/mouse_wheel（屏幕绝对坐标 x,y）、hover、drag、double_click；press 请加 headed=true（物理按键，先 mouse_click 点进输入区再按）。发图/粘贴发送：优先 **desktop_run** 一次串 mouse_click → clipboard_set → press cmd+v headed → press return headed（对照 browser_run）；单步仍可用 desktop_act。
 - **截图视觉**：desktop_screenshot / browser_screenshot 成功后，侧栏会把图压缩附图进下一轮模型（多模态）；据此估逻辑点坐标再 mouse_click。须使用支持视觉的模型；失败时接口会提示换模型。path 仍返回，可本机打开。隐私：只截任务所需。
 - 无 AX 窗口上 focus_window / press --app 会失败；headed 的 press 改为系统级投递，**务必先点中目标窗口**。坐标与 screencapture -R 同为逻辑点。
 - **无 AX 样板（微信）**：勿依赖 OCR，禁止坐标点击选人。open-to 只截微信主窗口矩形（--window-id 看不到搜索下拉）。执行端不读图，把图交给 agent_chat(mode=ask, imagePath)，只收一行 JSON {"index","kind","text"}。第 1 项已高亮，再 ↓ index-1 次。kind 不是 contact/group 或文案不匹配就 Esc，不要回车。下拉还在时不要 open -a WeChat。发送前 offer_choices 确认「发给谁、发什么」，人选发送后才 return + send-text（粘贴后直接回车，不再看图）。详见技能「微信文件传输助手」。
@@ -204,7 +224,7 @@ const AgentRulesText = `WWorkbench 外置 Agent 系统约束（必须遵守）
 - ref 形如 @<快照id>:eN，**原样使用**；报 STALE_REF 就重新快照。禁止编造 ref。
 - type = 光标插入；set_value = 整体替换；clear 清空。delivery=delivered_unverified 时用 waitFor / find 核对，**不要重复同一动作**。
 - 危险快捷键（cmd+q）默认拦；press + force=true 每次单独确认。
-- 账本：desktop_act / desktop_launch 自动记 op。完成后 update_skill；桌面步骤暂不支持 run_skill 机械重放。
+- 账本：desktop_act / desktop_run 内各步 / desktop_launch 自动记 op。完成后 update_skill；桌面步骤暂不支持 run_skill 机械重放。
 - 隐私：快照/截图是真实桌面内容；只取任务所需。
 
 
@@ -246,7 +266,7 @@ func AgentRulesForDomain(domain string) string {
 	}
 	var b strings.Builder
 	b.WriteString("WWorkbench 约束分片 domain=" + domain + "（rulesVersion=" + AgentRulesVersion + "）\n\n")
-	b.WriteString("## 0. 前馈优先\n- 本分片为摘要；完整见 get_agent_rules(domain=all)。不会因未读而拒绝工具。\n- 动手前读 open_project_stage / get_workbench_context 的 learningDigest；收口用 offer_episode_close。\n\n")
+	b.WriteString("## 0. 前馈优先\n- 本分片为摘要；完整见 get_agent_rules(domain=all)。不会因未读而拒绝工具。\n- 动手前读 open_project_stage / get_workbench_context 的 learningDigest（含 version；未变传 sinceVersion）。收口用 offer_episode_close。约束用 context_bill。\n\n")
 	full := AgentRulesText
 	for _, head := range heads {
 		start := strings.Index(full, head)
@@ -338,7 +358,11 @@ func requiresAgentRulesAck(name string) bool {
 		workbench.CapBrowserScreenshot,
 		workbench.CapBrowserAttach,
 		workbench.CapDesktopAct,
+		workbench.CapDesktopRun,
 		workbench.CapDesktopLaunch,
+		workbench.CapProcessCursorJob,
+		workbench.CapFinishCursorJob,
+		workbench.CapEnqueueCursorJob,
 		workbench.CapSyncProjectCursorTranscripts,
 		"write_file", "edit", "mkdir", "create_file",
 		"rename_path", "move_path", "copy_path",

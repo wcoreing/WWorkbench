@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"WWorkbench/internal/contextfold"
 	"WWorkbench/internal/workbenchtools"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -42,7 +43,7 @@ func registerWorkbenchTools(s *server.MCPServer, gw *toolgateway.Gateway, reg *w
 		if err != nil || len(schema) == 0 {
 			schema = []byte(`{"type":"object","properties":{}}`)
 		}
-		tool := mcp.NewToolWithRawSchema(name, def.Description, schema)
+		tool := mcp.NewToolWithRawSchema(name, contextfold.Brief(def.Description), schema)
 		toolName := name
 		if fn := gwHandler(gw, toolName); fn != nil {
 			handler := fn

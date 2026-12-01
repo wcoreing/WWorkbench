@@ -147,6 +147,66 @@
   overflow: hidden;
 }
 
+.agent-context-bill {
+  flex: none;
+  border-bottom: 1px solid var(--color-divider);
+  padding: calc(4 * var(--ui-scale) * 1px) calc(10 * var(--ui-scale) * 1px);
+}
+
+.agent-context-bill-panel {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--ui-scale) * 1px);
+  margin-top: calc(4 * var(--ui-scale) * 1px);
+  font-size: var(--font-size-ui-sm);
+}
+
+.agent-context-bill-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.agent-context-bill-panel li {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(6 * var(--ui-scale) * 1px);
+}
+
+.agent-context-bill-panel li.is-aside {
+  color: var(--color-text-muted, #888);
+}
+
+.agent-context-bill-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--ui-scale) * 1px);
+}
+
+.agent-context-bill-form input {
+  flex: 1;
+  min-width: 8em;
+}
+
+.agent-context-bill-empty,
+.agent-context-bill-error,
+.agent-context-bill-focus {
+  margin: 0;
+}
+
+.agent-context-bill-error {
+  color: var(--color-danger, #c45);
+}
+
+.task-lane-answer strong,
+.task-lane-blocked strong {
+  color: var(--color-danger, #c45);
+}
+
+.task-lane-review strong {
+  color: var(--color-warning, #a70);
+}
+
 .agent-history-drawer {
   position: absolute;
   inset: 0;

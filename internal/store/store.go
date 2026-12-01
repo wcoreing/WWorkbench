@@ -418,6 +418,32 @@ CREATE INDEX IF NOT EXISTS idx_workbench_projects_updated ON workbench_projects(
 	if err := s.EnsureMemoryZone(); err != nil {
 		return errno.Wrap(errno.CodeStoreFailed, "写入记忆区失败", err)
 	}
+	_, err = s.db.Exec(`
+CREATE TABLE IF NOT EXISTS cursor_jobs (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL DEFAULT '',
+  local_path TEXT NOT NULL DEFAULT '',
+  transcript_id TEXT NOT NULL DEFAULT '',
+  text TEXT NOT NULL DEFAULT '',
+  intent TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  window_id TEXT NOT NULL DEFAULT '',
+  click_x REAL,
+  click_y REAL,
+  reply TEXT NOT NULL DEFAULT '',
+  error TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'local',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  started_at INTEGER NOT NULL DEFAULT 0,
+  finished_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_cursor_jobs_status_created ON cursor_jobs(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_cursor_jobs_updated ON cursor_jobs(updated_at DESC);
+`)
+	if err != nil {
+		return errno.Wrap(errno.CodeStoreFailed, "迁移 Cursor 出队表失败", err)
+	}
 	return nil
 }
 

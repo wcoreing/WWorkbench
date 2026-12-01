@@ -29,6 +29,11 @@ func Catalog() []Item {
 			DefaultEnabled: true,
 		},
 		{
+			Name: "context_bill", Label: "上下文账单", Risk: RiskRead,
+			Description:    "钉住约束、旁问不入账、换任务清焦点",
+			DefaultEnabled: true,
+		},
+		{
 			Name: "recall_resource", Label: "跨轮召回资源全文", Risk: RiskRead,
 			Description:    "从 ningharness 外置资源表取回工具结果全文（本轮结果已在上下文，勿对本轮调用）",
 			DefaultEnabled: true,
@@ -564,6 +569,11 @@ func Catalog() []Item {
 			DefaultEnabled: true,
 		},
 		{
+			Name: "desktop_run", Label: "桌面宏批跑", Risk: RiskWrite,
+			Description:    "一次往返按序执行多步 desktop_act（粘贴+回车等）；对照 browser_run；须操作授权",
+			DefaultEnabled: true,
+		},
+		{
 			Name: "desktop_launch", Label: "启动桌面应用", Risk: RiskWrite,
 			Description:    "启动应用并带到前台；需该应用的「操作」授权",
 			DefaultEnabled: true,
@@ -639,6 +649,36 @@ func Catalog() []Item {
 			DefaultEnabled: true,
 		},
 		{
+			Name: "wait_cursor_reply", Label: "等待Cursor回复", Risk: RiskRead,
+			Description:    "轮询本机 agent-transcripts，等 watermark 后助手正文/turn_ended；代发后收回复用",
+			DefaultEnabled: true,
+		},
+		{
+			Name: "enqueue_cursor_job", Label: "Cursor出队入队", Risk: RiskWrite,
+			Description:    "本机队列入一条待发 Cursor 正文（兼容未来 Web/云端）",
+			DefaultEnabled: true,
+		},
+		{
+			Name: "list_cursor_jobs", Label: "列出Cursor出队", Risk: RiskRead,
+			Description:    "列出本机 Cursor 出队任务",
+			DefaultEnabled: true,
+		},
+		{
+			Name: "get_cursor_job", Label: "读取Cursor出队", Risk: RiskRead,
+			Description:    "读取一条出队任务（含 reply）",
+			DefaultEnabled: true,
+		},
+		{
+			Name: "process_cursor_job", Label: "消费Cursor出队", Risk: RiskWrite,
+			Description:    "领取任务→desktop_run 发信→wait_cursor_reply→写回执；正文已在 Cursor 则跳过粘贴防自循环",
+			DefaultEnabled: true,
+		},
+		{
+			Name: "finish_cursor_job", Label: "结束Cursor出队", Risk: RiskWrite,
+			Description:    "只写回执结束任务，不再 desktop 粘贴（防自循环/人工收口）",
+			DefaultEnabled: true,
+		},
+		{
 			Name: "ensure_cursor_stage_rule", Label: "写入Cursor舞台规则", Risk: RiskWrite,
 			Description:    "向项目写入 alwaysApply 舞台优先规则，迫使 Agent 优先走 WWorkbench MCP",
 			DefaultEnabled: true,
@@ -670,7 +710,7 @@ func Catalog() []Item {
 		},
 		{
 			Name: "update_skill", Label: "沉淀更新 Skill", Risk: RiskWrite,
-			Description:    "无变更则跳过；有变更则写前打目录版本再落盘（免确认）；跑通或踩坑后应调用",
+			Description:    "无变更则跳过；有变更则写前打目录版本再落盘（免确认）。resolve 可删已解决的问题",
 			DefaultEnabled: true,
 		},
 		{

@@ -11,6 +11,8 @@ type Store interface {
 
 	Pin(ref, message string) (Version, error)
 	ListVersions(ref string, limit int) (VersionStatus, error)
+	// Diff 两版之间的补丁。to 为空时对比 HEAD。
+	Diff(ref, from, to string) (string, error)
 	Restore(ref, hash, message string) (Version, error)
 
 	Export(ref string) (Bundle, error)

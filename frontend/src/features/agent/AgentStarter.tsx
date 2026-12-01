@@ -5,6 +5,8 @@ import type { AgentChatMode } from './agentChatMode'
 
 /** 侧栏空态挂载的桌面微信 Skill（引擎=Agent，headed）。 */
 export const WECHAT_FILE_HELPER_SKILL_ID = '微信文件传输助手'
+/** 侧栏空态挂载：向 Cursor Agent/Composer 代发一条消息（运维/Cursor 代发）。 */
+export const CURSOR_CHAT_SEND_SKILL_ID = '运维/Cursor 代发'
 
 export interface AgentStarterItem {
   id: string
@@ -105,13 +107,21 @@ export function buildStarterItems(
 
   const items: AgentStarterItem[] = [
     {
+      id: 'cursor-chat-send',
+      label: t('agent.starterCursorSend'),
+      hint: t('agent.starterCursorSendHint'),
+      message: t('agent.starterCursorSendMsg'),
+      mode: 'agent',
+      skillIds: [CURSOR_CHAT_SEND_SKILL_ID],
+      primary: true,
+    },
+    {
       id: 'wechat-file-helper',
       label: t('agent.starterWechatSend'),
       hint: t('agent.starterWechatSendHint'),
       message: t('agent.starterWechatSendMsg'),
       mode: 'agent',
       skillIds: [WECHAT_FILE_HELPER_SKILL_ID],
-      primary: true,
     },
   ]
   if (activeProduct !== 'terminal') {

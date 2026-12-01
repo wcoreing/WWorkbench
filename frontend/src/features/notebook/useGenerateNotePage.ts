@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useI18n } from '../../i18n'
 import { notify } from '../../notify'
 import { useAgentStore } from '../../stores/agentStore'
+import { askConfirm } from '../../utils/askConfirm'
 import { mentionNote, openAgentDraft } from '../agent/openAgentDraft'
 
 /** 笔记工具栏「生成」绑定的技能。按钮是这条技能的快捷方式。 */
@@ -21,7 +22,7 @@ function generatePagePrompt(noteId: string) {
 /** useGenerateNotePage 把当前笔记交给侧栏 Agent，按技能写 view 并打包。 */
 export function useGenerateNotePage(noteId: string) {
   const { t } = useI18n()
-  const generate = useCallback(() => {
+  const generate = useCallback(async () => {
     const id = noteId.trim()
     if (!id) return
     const phase = useAgentStore.getState().sessionPhase
@@ -29,6 +30,13 @@ export function useGenerateNotePage(noteId: string) {
       notify.info(t('notebook.generatePageBusy'))
       return
     }
+    const name = id.split('/').filter(Boolean).pop() || id
+    const ok = await askConfirm({
+      title: t('notebook.generatePageConfirmTitle'),
+      message: t('notebook.generatePageConfirmMsg', { name }),
+      confirmLabel: t('notebook.generatePage'),
+    })
+    if (!ok) return
     openAgentDraft({
       mentions: [mentionNote({ id })],
       skillIds: [NOTE_VIEW_SKILL_ID],

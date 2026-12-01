@@ -26,6 +26,21 @@ func TestFormatAndExtractRoundTrip(t *testing.T) {
 	if !strings.Contains(ex.Lessons, "第一条经验") {
 		t.Fatalf("lessons = %q", ex.Lessons)
 	}
+	on := SetSelfEvolve(content, true)
+	if !SelfEvolve(on) {
+		t.Fatal("evolve should turn on")
+	}
+	if !strings.Contains(on, "第一条经验") {
+		t.Fatal("body dropped")
+	}
+	again := Format(src, ExtractBodyExtras(on))
+	if !SelfEvolve(again) || !strings.Contains(again, "第一条经验") {
+		t.Fatal("format dropped evolve or lessons")
+	}
+	off := SetSelfEvolve(again, false)
+	if SelfEvolve(off) {
+		t.Fatal("evolve should turn off")
+	}
 	line := FormatResourceLine(ResourceKindFile, "截图", "![a](assets/a.png)")
 	if !strings.Contains(line, "kind: file") {
 		t.Fatalf("line = %q", line)

@@ -156,6 +156,22 @@ func (s *Store) Pin(ref, message string) (skill.Version, error) {
 	return skill.Version{Hash: info.Hash, Message: info.Subject, At: info.When}, nil
 }
 
+// Diff 两版之间的补丁。
+func (s *Store) Diff(ref, from, to string) (string, error) {
+	if err := s.ready(); err != nil {
+		return "", err
+	}
+	e, err := s.resolveEntry(ref, false)
+	if err != nil {
+		return "", err
+	}
+	g := s.files.Git()
+	if g == nil {
+		return "", fmt.Errorf("文件服务未绑定 git")
+	}
+	return g.Diff(e.dir, from, to)
+}
+
 // ListVersions 版本时间轴。
 func (s *Store) ListVersions(ref string, limit int) (skill.VersionStatus, error) {
 	if err := s.ready(); err != nil {

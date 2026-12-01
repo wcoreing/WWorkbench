@@ -82,6 +82,10 @@ export function AgentConfigView({
   const [showMcp, setShowMcp] = useState(false)
   const [mcpStatus, setMcpStatus] = useState<model.MCPStatusDO | null>(null)
   const [mcpError, setMcpError] = useState('')
+  const [cloudStatus, setCloudStatus] = useState<model.CursorCloudStatusDO | null>(null)
+  const [cloudRedisURL, setCloudRedisURL] = useState('')
+  const [cloudWorkerOn, setCloudWorkerOn] = useState(true)
+  const [cloudBusy, setCloudBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [stageBusy, setStageBusy] = useState(false)
   const [stageMsg, setStageMsg] = useState('')
@@ -107,6 +111,13 @@ export function AgentConfigView({
     setMcpError(st.error || '')
   }, [])
 
+  const refreshCloud = useCallback(async () => {
+    const st = await api.getCursorCloudStatus()
+    setCloudStatus(st)
+    setCloudRedisURL(st.redisUrl || '')
+    setCloudWorkerOn(st.workerEnabled)
+  }, [])
+
   const refreshTrustOps = useCallback(async () => {
     const list = await api.listMCPTrustOps()
     setTrustOps(list)
@@ -119,7 +130,30 @@ export function AgentConfigView({
   useEffect(() => {
     if (pane !== 'mcp') return
     void refreshTrustOps().catch(() => setTrustOps([]))
-  }, [pane, refreshTrustOps])
+    void refreshCloud().catch(() => setCloudStatus(null))
+  }, [pane, refreshTrustOps, refreshCloud])
+
+  const onSaveCloud = async () => {
+    setCloudBusy(true)
+    setMcpError('')
+    try {
+      const st = await api.saveCursorCloudConfig({
+        redisUrl: cloudRedisURL.trim(),
+        workerEnabled: cloudWorkerOn,
+        stream: cloudStatus?.stream || '',
+        group: cloudStatus?.group || '',
+        clearRedis: !cloudRedisURL.trim(),
+      })
+      setCloudStatus(st)
+      setCloudRedisURL(st.redisUrl || '')
+      setCloudWorkerOn(st.workerEnabled)
+      if (st.error) setMcpError(st.error)
+    } catch (e) {
+      setMcpError((e as Error).message)
+    } finally {
+      setCloudBusy(false)
+    }
+  }
 
   const onCopySnippet = async () => {
     await copyText(mcpStatus?.cursorSnippet || '')
@@ -216,6 +250,85 @@ export function AgentConfigView({
                   ? t('agent.mcpHealthOn', { addr: mcpStatus?.listenAddr || '' })
                   : t('agent.mcpHealthOff')}
               </p>
+            </div>
+            <div className="agent-field">
+              <span className="wn-label">{t('agent.mcpCursorQueue')}</span>
+              <p className="agent-settings-hint">{t('agent.mcpCursorQueueHint')}</p>
+              {(() => {
+                const homeBase = (mcpStatus as { cursorQueueHomeUrl?: string } | null)?.cursorQueueHomeUrl || ''
+                const homeTok = (mcpStatus as { homeAccessToken?: string } | null)?.homeAccessToken || ''
+                const localBase = (mcpStatus as { cursorQueueUrl?: string } | null)?.cursorQueueUrl || ''
+                const mcpTok = mcpStatus?.authToken || ''
+                // 优先公网（wwb-home，同同步资料）；未登录账号时回退本机 MCP
+                const base = homeBase || localBase
+                const tok = homeBase ? homeTok : mcpTok
+                const queueURL =
+                  base && tok ? `${base}${base.includes('?') ? '&' : '?'}token=${encodeURIComponent(tok)}` : base
+                return (
+                  <>
+                    <pre className="agent-mcp-json" style={{ maxHeight: 72, overflow: 'auto' }}>
+                      {queueURL || '—'}
+                    </pre>
+                    <div className="agent-mcp-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="wn-btn wn-btn-sm"
+                        disabled={!queueURL}
+                        {...pressProps(() => void copyText(queueURL), { disabled: !queueURL })}
+                      >
+                        {t('agent.mcpCursorQueueCopy')}
+                      </button>
+                      <button
+                        type="button"
+                        className="wn-btn wn-btn-sm wn-btn-ghost"
+                        disabled={!queueURL}
+                        {...pressProps(() => {
+                          if (queueURL) window.open(queueURL, '_blank', 'noopener,noreferrer')
+                        }, { disabled: !queueURL })}
+                      >
+                        {t('agent.mcpCursorQueueOpen')}
+                      </button>
+                    </div>
+                  </>
+                )
+              })()}
+            </div>
+            <div className="agent-field">
+              <span className="wn-label">{t('agent.cursorCloud')}</span>
+              <p className="agent-settings-hint">{t('agent.cursorCloudHint')}</p>
+              <p className="agent-settings-hint">
+                {t('agent.cursorCloudStatus', {
+                  mode: cloudStatus?.mode || 'local',
+                  worker: cloudStatus?.workerRunning
+                    ? t('agent.cursorCloudWorkerOn')
+                    : t('agent.cursorCloudWorkerOff'),
+                })}
+              </p>
+              <input
+                className="wn-input"
+                type="text"
+                placeholder="redis://:pass@host:6379/0"
+                value={cloudRedisURL}
+                onChange={(e) => setCloudRedisURL(e.target.value)}
+              />
+              <label className="agent-settings-hint" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudWorkerOn}
+                  onChange={(e) => setCloudWorkerOn(e.target.checked)}
+                />
+                {t('agent.cursorCloudWorkerEnable')}
+              </label>
+              <div className="agent-mcp-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="wn-btn wn-btn-sm"
+                  disabled={cloudBusy}
+                  {...pressProps(() => void onSaveCloud(), { disabled: cloudBusy })}
+                >
+                  {cloudBusy ? t('agent.cursorCloudSaving') : t('agent.cursorCloudSave')}
+                </button>
+              </div>
             </div>
             <div className="agent-field">
               <span className="wn-label">{t('agent.mcpStageRule')}</span>

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+
+	"WWorkbench/internal/skill/docfmt"
 )
 
 // toolListSkills 列出已安装方法包（经 skill.Store；含任意业务根下的 SKILL.md）。
@@ -102,8 +104,8 @@ func toolGetSkill(ctx context.Context, d *Deps, raw json.RawMessage) ToolResult 
 		"ok": true, "id": runName, "name": firstNonEmpty(pkg.Name, runName),
 		"noteId": pkg.NoteID, "source": "skill", "hasSteps": pkg.HasSteps,
 		"diskPath": pkg.DiskPath, "skillDir": pkg.Dir, "assetsDir": pkg.AssetsDir,
-		"content": pkg.Content,
-		"run":     map[string]any{"tool": "run_skill", "name": runName, "note": "可选机械捷径；优先读正文后由 Agent 用工具执行"},
+		"content": pkg.Content, "evolve": docfmt.SelfEvolve(pkg.Content),
+		"run": map[string]any{"tool": "run_skill", "name": runName, "note": "可选机械捷径；优先读正文后由 Agent 用工具执行"},
 	})
 	return OKData(string(b))
 }

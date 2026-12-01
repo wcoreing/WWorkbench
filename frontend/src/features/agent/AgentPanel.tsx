@@ -13,6 +13,8 @@ import { ResizeHandle } from '../../components/layout'
 import { useAgentChatScroll } from './useAgentChatScroll'
 import { subscribeCommandResults } from './agentUiActions'
 import { AgentChatPane } from './AgentChatPane'
+import { ContextBillBar } from './ContextBillBar'
+import { TaskBoardBar } from './TaskBoardBar'
 import { AgentThreadHistory } from './AgentThreadHistory'
 import { mergeMentions } from './agentMention'
 import { buildSkillLabelMap } from './agentSkillIds'
@@ -405,6 +407,8 @@ export function AgentPanel({ collapsed }: { collapsed: boolean }) {
 
         {view === 'chat' && (
           <div className="agent-chat-stage">
+            <TaskBoardBar />
+            <ContextBillBar />
             <AgentChatPane
               t={t}
               lines={session.lines}

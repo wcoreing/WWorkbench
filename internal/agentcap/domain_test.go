@@ -4,7 +4,7 @@ import "testing"
 
 func TestRecommendedDefault_HeavyDomainsOff(t *testing.T) {
 	off := []string{
-		"browser_click", "browser_run", "desktop_act", "desktop_snapshot",
+		"browser_click", "browser_run", "desktop_act", "desktop_run", "desktop_snapshot",
 		"build_plugin_pack_ui", "start_container", "remove_container",
 		"run_backup", "execute_sql", "execute_http",
 	}
@@ -14,7 +14,7 @@ func TestRecommendedDefault_HeavyDomainsOff(t *testing.T) {
 		}
 	}
 	on := []string{
-		"get_workbench_context", "offer_choices", "shell_run", "shell_probe",
+		"get_workbench_context", "offer_choices", "context_bill", "shell_run", "shell_probe",
 		"get_skill", "update_skill", "list_ssh_hosts", "list_connections",
 		"get_ecs_monitor", "list_containers", "host_health_scan",
 	}

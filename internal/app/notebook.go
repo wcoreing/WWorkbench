@@ -8,10 +8,13 @@ import (
 	goruntime "runtime"
 	"strings"
 
+	"WWorkbench/internal/agent"
 	"WWorkbench/internal/errno"
 	"WWorkbench/internal/model"
 	"WWorkbench/internal/notebook"
 	"WWorkbench/internal/resource"
+	"WWorkbench/internal/skill"
+	"WWorkbench/internal/skill/docfmt"
 	"WWorkbench/internal/workbench"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -648,6 +651,45 @@ func (s *Service) PackageNoteView(noteID, skill string) ApiResult[map[string]int
 	})
 }
 
+// DiffNoteFile 本件相对某版本的补丁（to 为空=当前工作区）。供弹窗版本栏点选。
+func (s *Service) DiffNoteFile(noteRel, from string) ApiResult[map[string]interface{}] {
+	if s.notebook == nil {
+		return ErrResult[map[string]interface{}](errno.New(errno.CodeInvalidArg, "笔记本未就绪", ""))
+	}
+	text, err := s.notebook.DiffFile(noteRel, from, "")
+	if err != nil {
+		return ErrResult[map[string]interface{}](err)
+	}
+	out := map[string]interface{}{"ok": true, "diff": text}
+	if fd := agent.ParseUnifiedDiff(text); fd != nil {
+		out["fileDiff"] = fd
+	} else {
+		out["empty"] = true
+	}
+	return OkResult(out)
+}
+
+// ListNoteVersions 列出该文件所属目录仓的版本。diff 仍只针对这个文件。
+func (s *Service) ListNoteVersions(noteRel string, limit int) ApiResult[map[string]interface{}] {
+	if s.notebook == nil {
+		return ErrResult[map[string]interface{}](errno.New(errno.CodeInvalidArg, "笔记本未就绪", ""))
+	}
+	st, err := s.notebook.ListFileVersions(noteRel, limit)
+	if err != nil {
+		return ErrResult[map[string]interface{}](err)
+	}
+	commits := make([]map[string]interface{}, 0, len(st.Commits))
+	for _, c := range st.Commits {
+		commits = append(commits, map[string]interface{}{
+			"hash": c.Hash, "short": c.Short, "subject": c.Subject, "when": c.When,
+		})
+	}
+	return OkResult(map[string]interface{}{
+		"ok": true, "rel": st.Rel, "repo": st.Repo, "enabled": st.Enabled,
+		"head": st.Head, "working": st.Working, "versions": commits, "total": len(commits),
+	})
+}
+
 // ListDirVersions 列出笔记本目录版本。
 func (s *Service) ListDirVersions(dirRel string, limit int) ApiResult[map[string]interface{}] {
 	if s.notebook == nil {
@@ -744,6 +786,48 @@ func (s *Service) ListSkillVersions(skillName string, limit int) ApiResult[map[s
 	out.Data["noteId"] = notebook.SkillNoteID(strings.TrimSpace(skillName))
 	out.Data["skill"] = strings.TrimSpace(skillName)
 	return out
+}
+
+// SetSkillEvolve 开关 Skill 自进化。与 update_skill 共用 skill.Store：同一份 SKILL.md、同一次目录 pin。
+func (s *Service) SetSkillEvolve(skillName string, on bool) ApiResult[map[string]interface{}] {
+	name := strings.TrimSpace(skillName)
+	if name == "" {
+		return ErrResult[map[string]interface{}](errno.New(errno.CodeInvalidArg, "skill 路径无效", skillName))
+	}
+	store := s.skillStore()
+	if store == nil {
+		return ErrResult[map[string]interface{}](errno.New(errno.CodeInvalidArg, "技能存储未就绪", name))
+	}
+	pkg, err := store.Get(name)
+	if err != nil {
+		return ErrResult[map[string]interface{}](errno.New(errno.CodeInvalidArg, err.Error(), name))
+	}
+	noteID := firstNonEmptyStr(pkg.NoteID, notebook.SkillNoteID(name))
+	if docfmt.SelfEvolve(pkg.Content) == on {
+		return OkResult(map[string]interface{}{
+			"ok": true, "evolve": on, "noteId": noteID, "unchanged": true,
+		})
+	}
+	saved, err := store.Put(name, skill.Patch{Content: docfmt.SetSelfEvolve(pkg.Content, on)})
+	if err != nil {
+		return ErrResult[map[string]interface{}](errno.New(errno.CodeInvalidArg, err.Error(), name))
+	}
+	noteID = firstNonEmptyStr(saved.NoteID, noteID)
+	msg := "关闭自进化"
+	if on {
+		msg = "开启自进化"
+	}
+	ver, pinErr := store.Pin(name, msg)
+	if s.radar != nil && noteID != "" {
+		s.radar.EmitNotebookNote(workbench.RadarOpUpdate, noteID, "skill-evolve", name, false)
+	}
+	out := map[string]interface{}{
+		"ok": true, "evolve": on, "noteId": noteID, "content": saved.Content,
+	}
+	if pinErr == nil && ver.Hash != "" {
+		out["version"] = map[string]interface{}{"hash": ver.Hash, "message": ver.Message, "at": ver.At}
+	}
+	return OkResult(out)
 }
 
 // PinSkillVersion 兼容：创建技能目录版本。

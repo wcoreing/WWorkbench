@@ -231,7 +231,7 @@ func dispatchShellRun(d *Deps, in openTerminalArgs) ToolResult {
 			"kind":           "local",
 			"initialCommand": cmd,
 			"note": "已切换到本机终端。同一 workDir 复用最近聚焦且空闲的标签，都忙才新开。命令将自动输入。" +
-				"随后 get_shell_output(waitMs, afterUpdatedAt=本返回的 updatedAt)。sessionId 是已有本机会话的基线；若本次新开了标签，改用 get_workbench_context.openTerminals 里最新的 local 会话。",
+				"短输出用 get_shell_output(waitMs≤8s, afterUpdatedAt=本返回的 updatedAt)。长任务不要在本轮空等，输出挂在任务板该 sessionId 上。",
 		}
 		if workDir != "" {
 			out["workDir"] = workDir
@@ -276,7 +276,7 @@ func dispatchShellRun(d *Deps, in openTerminalArgs) ToolResult {
 		"user":           host.User,
 		"initialCommand": cmd,
 		"note": "已切换到 SSH 终端。同一主机复用最近聚焦且空闲的标签，都忙才新开。命令将自动输入。" +
-			"随后 get_shell_output(waitMs, afterUpdatedAt=本返回的 updatedAt)。sessionId 是该主机已有会话的基线；若本次新开了标签，改用 get_workbench_context.openTerminals 里该 hostId 最新的会话。",
+			"短输出用 get_shell_output(waitMs≤8s, afterUpdatedAt=本返回的 updatedAt)。长任务不要在本轮空等，输出挂在任务板该 sessionId 上。",
 	}
 	attachShellBaseline(d, out, "", host.ID, false)
 	d.UIActions.Dispatch(UIActionShellRun, payload)

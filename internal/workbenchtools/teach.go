@@ -158,12 +158,12 @@ func milestoneSuggestedSkill(tool string, args json.RawMessage, res ToolResult) 
 			lessons,
 			prompt,
 		), true
-	case workbench.CapDesktopAct:
-		// 单步点击噪声大；仅在 intent 像「收口/发送/完成」时建议
-		if !looksLikeGoalClose(intent) {
+	case workbench.CapDesktopAct, workbench.CapDesktopRun:
+		// 单步点击噪声大；宏跑通或 intent 像「收口/发送/完成」时建议
+		if tool == workbench.CapDesktopAct && !looksLikeGoalClose(intent) {
 			return SuggestedSkill{}, false
 		}
-		lessons := "桌面操作已完成关键一步。桌面 Skill 用 desktop_*；截图点选须带 windowId。发送类先 offer_choices。"
+		lessons := "桌面操作已完成关键一步。粘贴发送优先 desktop_run；截图点选须带 windowId。发送类先 offer_choices。"
 		prompt := "远程桌面步骤已完成。要归纳进 Skill 吗？（人审后 update_skill）"
 		if intent != "" {
 			prompt = truncateRunes(intent, 36) + " · 要写进 Skill 吗？"
@@ -219,7 +219,7 @@ func looksLikeGoalClose(intent string) bool {
 
 func isHandsOnTool(tool string) bool {
 	switch tool {
-	case workbench.CapDesktopAct, workbench.CapDesktopLaunch,
+	case workbench.CapDesktopAct, workbench.CapDesktopRun, workbench.CapDesktopLaunch, workbench.CapProcessCursorJob,
 		workbench.CapBrowserClick, workbench.CapBrowserFill, workbench.CapBrowserKeys,
 		workbench.CapBrowserNavigate, workbench.CapBrowserRun, workbench.CapBrowserUpload,
 		workbench.CapBrowserSelectOption, workbench.CapBrowserDrag,

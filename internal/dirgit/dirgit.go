@@ -302,8 +302,83 @@ func Pin(dir, message string, opt Options) (CommitInfo, error) {
 	return headInfo(dir)
 }
 
+// Diff 两版之间的补丁。to 为空时对比 HEAD。只接受提交哈希或 HEAD / HEAD~1。
+func Diff(dir, from, to string) (string, error) {
+	dir = filepath.Clean(strings.TrimSpace(dir))
+	if !IsRepo(dir) {
+		return "", fmt.Errorf("dirgit: not a repo")
+	}
+	from = strings.TrimSpace(from)
+	to = strings.TrimSpace(to)
+	if to == "" {
+		to = "HEAD"
+	}
+	if !safeRev(from) || !safeRev(to) {
+		return "", fmt.Errorf("dirgit: bad rev")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	return run(dir, "diff", "--no-color", from, to)
+}
+
+// DiffFile 单文件补丁。to 为空时对比工作区。file 相对该目录仓。
+func DiffFile(dir, from, to, file string) (string, error) {
+	dir = filepath.Clean(strings.TrimSpace(dir))
+	if !IsRepo(dir) {
+		return "", fmt.Errorf("dirgit: not a repo")
+	}
+	file = filepath.ToSlash(strings.TrimSpace(file))
+	if file == "" || strings.Contains(file, "..") || strings.HasPrefix(file, "/") {
+		return "", fmt.Errorf("dirgit: bad path")
+	}
+	from = strings.TrimSpace(from)
+	to = strings.TrimSpace(to)
+	if from == "" {
+		from = "HEAD"
+	}
+	if !safeRev(from) || (to != "" && !safeRev(to)) {
+		return "", fmt.Errorf("dirgit: bad rev")
+	}
+	args := []string{"diff", "--no-color", from}
+	if to != "" {
+		args = append(args, to)
+	}
+	args = append(args, "--", file)
+	mu.Lock()
+	defer mu.Unlock()
+	return run(dir, args...)
+}
+
+func safeRev(s string) bool {
+	if s == "HEAD" || s == "HEAD~1" {
+		return true
+	}
+	if len(s) < 4 || len(s) > 64 {
+		return false
+	}
+	for _, r := range s {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F') {
+			return false
+		}
+	}
+	return true
+}
+
 // Log 提交历史（新→旧）；跳过 init。
 func Log(dir string, limit int) ([]CommitInfo, error) {
+	return logAt(dir, "", limit)
+}
+
+// LogPath 只列出改过该相对路径的提交。
+func LogPath(dir, rel string, limit int) ([]CommitInfo, error) {
+	rel = filepath.ToSlash(strings.Trim(strings.TrimSpace(rel), "/"))
+	if rel == "" || rel == "." || strings.Contains(rel, "..") {
+		return nil, fmt.Errorf("invalid path")
+	}
+	return logAt(dir, rel, limit)
+}
+
+func logAt(dir, pathspec string, limit int) ([]CommitInfo, error) {
 	dir = filepath.Clean(strings.TrimSpace(dir))
 	if !IsRepo(dir) {
 		return []CommitInfo{}, nil
@@ -315,7 +390,11 @@ func Log(dir string, limit int) ([]CommitInfo, error) {
 	if _, err := run(dir, "rev-parse", "--verify", rev); err != nil {
 		rev = "HEAD"
 	}
-	out, err := run(dir, "log", "-n", strconv.Itoa(limit), "--format=%H%x00%s%x00%cI", rev)
+	args := []string{"log", "-n", strconv.Itoa(limit), "--format=%H%x00%s%x00%cI", rev}
+	if pathspec != "" {
+		args = append(args, "--", pathspec)
+	}
+	out, err := run(dir, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"WWorkbench/internal/contextfold"
 	dockersvc "WWorkbench/internal/docker"
 	"WWorkbench/internal/workbench"
 
@@ -127,10 +128,7 @@ func toolGetContainerLogs(ctx context.Context, d *Deps, raw json.RawMessage) Too
 	if err != nil {
 		return Fail(err.Error())
 	}
-	if len(text) > 12000 {
-		text = text[len(text)-12000:]
-		text = "…(已截断)\n" + text
-	}
+	text = contextfold.FoldLog(text, "容器日志 "+cid+" · contextId="+ctxID+" · 更早内容请加大 tail")
 	return OKData(map[string]interface{}{
 		"contextId": ctxID, "containerId": cid, "tail": tail, "content": text,
 	})

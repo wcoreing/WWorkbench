@@ -662,6 +662,74 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class ApiResult_WWorkbench_internal_model_ContextBillDO_ {
+	    ok: boolean;
+	    data: model.ContextBillDO;
+	    error?: errno.AppError;
+	
+	    static createFrom(source: any = {}) {
+	        return new ApiResult_WWorkbench_internal_model_ContextBillDO_(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.data = this.convertValues(source["data"], model.ContextBillDO);
+	        this.error = this.convertValues(source["error"], errno.AppError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ApiResult_WWorkbench_internal_model_CursorCloudStatusDO_ {
+	    ok: boolean;
+	    data: model.CursorCloudStatusDO;
+	    error?: errno.AppError;
+	
+	    static createFrom(source: any = {}) {
+	        return new ApiResult_WWorkbench_internal_model_CursorCloudStatusDO_(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.data = this.convertValues(source["data"], model.CursorCloudStatusDO);
+	        this.error = this.convertValues(source["error"], errno.AppError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ApiResult_WWorkbench_internal_model_CursorStageRuleDO_ {
 	    ok: boolean;
 	    data: model.CursorStageRuleDO;
@@ -2171,6 +2239,40 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.ok = source["ok"];
 	        this.data = this.convertValues(source["data"], model.TableDataPageDO);
+	        this.error = this.convertValues(source["error"], errno.AppError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ApiResult_WWorkbench_internal_model_TaskBoardItemDO_ {
+	    ok: boolean;
+	    data: model.TaskBoardItemDO;
+	    error?: errno.AppError;
+	
+	    static createFrom(source: any = {}) {
+	        return new ApiResult_WWorkbench_internal_model_TaskBoardItemDO_(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.data = this.convertValues(source["data"], model.TaskBoardItemDO);
 	        this.error = this.convertValues(source["error"], errno.AppError);
 	    }
 	
@@ -4062,6 +4164,40 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class ApiResult___WWorkbench_internal_model_TaskBoardItemDO_ {
+	    ok: boolean;
+	    data: model.TaskBoardItemDO[];
+	    error?: errno.AppError;
+	
+	    static createFrom(source: any = {}) {
+	        return new ApiResult___WWorkbench_internal_model_TaskBoardItemDO_(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.data = this.convertValues(source["data"], model.TaskBoardItemDO);
+	        this.error = this.convertValues(source["error"], errno.AppError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ApiResult___WWorkbench_internal_model_TaskRunDO_ {
 	    ok: boolean;
 	    data: model.TaskRunDO[];
@@ -4953,6 +5089,56 @@ export namespace model {
 	}
 	
 	
+	export class FileDiffLine {
+	    kind: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileDiffLine(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.text = source["text"];
+	    }
+	}
+	export class FileDiff {
+	    path: string;
+	    add: number;
+	    del: number;
+	    lines?: FileDiffLine[];
+	
+	    static createFrom(source: any = {}) {
+	        return new FileDiff(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.add = source["add"];
+	        this.del = source["del"];
+	        this.lines = this.convertValues(source["lines"], FileDiffLine);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class AgentMessageToolDO {
 	    id?: string;
 	    name: string;
@@ -4960,6 +5146,7 @@ export namespace model {
 	    status?: string;
 	    summary?: string;
 	    images?: AgentChatImageDO[];
+	    fileDiff?: FileDiff;
 	
 	    static createFrom(source: any = {}) {
 	        return new AgentMessageToolDO(source);
@@ -4973,6 +5160,7 @@ export namespace model {
 	        this.status = source["status"];
 	        this.summary = source["summary"];
 	        this.images = this.convertValues(source["images"], AgentChatImageDO);
+	        this.fileDiff = this.convertValues(source["fileDiff"], FileDiff);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -5987,6 +6175,107 @@ export namespace model {
 		    return a;
 		}
 	}
+	export class ContextBillItemDO {
+	    id: string;
+	    text: string;
+	    at: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ContextBillItemDO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.text = source["text"];
+	        this.at = source["at"];
+	    }
+	}
+	export class ContextBillDO {
+	    projectId: string;
+	    focus?: string;
+	    pins: ContextBillItemDO[];
+	    asides: ContextBillItemDO[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ContextBillDO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.projectId = source["projectId"];
+	        this.focus = source["focus"];
+	        this.pins = this.convertValues(source["pins"], ContextBillItemDO);
+	        this.asides = this.convertValues(source["asides"], ContextBillItemDO);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class CursorCloudConfigSaveDO {
+	    redisUrl: string;
+	    workerEnabled: boolean;
+	    stream: string;
+	    group: string;
+	    clearRedis?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new CursorCloudConfigSaveDO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.redisUrl = source["redisUrl"];
+	        this.workerEnabled = source["workerEnabled"];
+	        this.stream = source["stream"];
+	        this.group = source["group"];
+	        this.clearRedis = source["clearRedis"];
+	    }
+	}
+	export class CursorCloudStatusDO {
+	    mode: string;
+	    redisUrl?: string;
+	    connected: boolean;
+	    workerEnabled: boolean;
+	    workerRunning: boolean;
+	    stream?: string;
+	    group?: string;
+	    deviceId?: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CursorCloudStatusDO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.redisUrl = source["redisUrl"];
+	        this.connected = source["connected"];
+	        this.workerEnabled = source["workerEnabled"];
+	        this.workerRunning = source["workerRunning"];
+	        this.stream = source["stream"];
+	        this.group = source["group"];
+	        this.deviceId = source["deviceId"];
+	        this.error = source["error"];
+	    }
+	}
 	
 	export class CursorStageRuleProjectDO {
 	    projectId?: string;
@@ -6402,6 +6691,8 @@ export namespace model {
 	        this.isNull = source["isNull"];
 	    }
 	}
+	
+	
 	export class FileEntryDO {
 	    name: string;
 	    path: string;
@@ -6783,6 +7074,8 @@ export namespace model {
 	    status: string;
 	    pendingCount: number;
 	    humanSummary?: string;
+	    lane?: string;
+	    laneReason?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new LearningEpisodeBriefDO(source);
@@ -6795,15 +7088,21 @@ export namespace model {
 	        this.status = source["status"];
 	        this.pendingCount = source["pendingCount"];
 	        this.humanSummary = source["humanSummary"];
+	        this.lane = source["lane"];
+	        this.laneReason = source["laneReason"];
 	    }
 	}
 	export class LearningDigestDO {
 	    projectId: string;
 	    projectName?: string;
 	    skillPath?: string;
+	    version?: string;
+	    unchanged?: boolean;
 	    lessons: string[];
 	    trustedOps: string[];
 	    openEpisodes: LearningEpisodeBriefDO[];
+	    pins?: string[];
+	    focus?: string;
 	    note?: string;
 	
 	    static createFrom(source: any = {}) {
@@ -6815,9 +7114,13 @@ export namespace model {
 	        this.projectId = source["projectId"];
 	        this.projectName = source["projectName"];
 	        this.skillPath = source["skillPath"];
+	        this.version = source["version"];
+	        this.unchanged = source["unchanged"];
 	        this.lessons = source["lessons"];
 	        this.trustedOps = source["trustedOps"];
 	        this.openEpisodes = this.convertValues(source["openEpisodes"], LearningEpisodeBriefDO);
+	        this.pins = source["pins"];
+	        this.focus = source["focus"];
 	        this.note = source["note"];
 	    }
 	
@@ -7089,6 +7392,9 @@ export namespace model {
 	    mcpUrl: string;
 	    workbenchUrl: string;
 	    healthUrl: string;
+	    cursorQueueUrl?: string;
+	    cursorQueueHomeUrl?: string;
+	    homeAccessToken?: string;
 	    authToken?: string;
 	    cursorSnippet?: string;
 	    error?: string;
@@ -7106,6 +7412,9 @@ export namespace model {
 	        this.mcpUrl = source["mcpUrl"];
 	        this.workbenchUrl = source["workbenchUrl"];
 	        this.healthUrl = source["healthUrl"];
+	        this.cursorQueueUrl = source["cursorQueueUrl"];
+	        this.cursorQueueHomeUrl = source["cursorQueueHomeUrl"];
+	        this.homeAccessToken = source["homeAccessToken"];
 	        this.authToken = source["authToken"];
 	        this.cursorSnippet = source["cursorSnippet"];
 	        this.error = source["error"];
@@ -8178,6 +8487,38 @@ export namespace model {
 	
 	
 	
+	export class TaskBoardItemDO {
+	    id: string;
+	    projectId?: string;
+	    intent?: string;
+	    lane: string;
+	    laneLabel: string;
+	    reason?: string;
+	    watchdog?: string;
+	    sessionIds?: string[];
+	    mandate?: string;
+	    pendingCount: number;
+	    outputAt?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new TaskBoardItemDO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.projectId = source["projectId"];
+	        this.intent = source["intent"];
+	        this.lane = source["lane"];
+	        this.laneLabel = source["laneLabel"];
+	        this.reason = source["reason"];
+	        this.watchdog = source["watchdog"];
+	        this.sessionIds = source["sessionIds"];
+	        this.mandate = source["mandate"];
+	        this.pendingCount = source["pendingCount"];
+	        this.outputAt = source["outputAt"];
+	    }
+	}
 	export class TaskRunDO {
 	    id: string;
 	    session: string;
@@ -8727,6 +9068,7 @@ export namespace workbenchtools {
 	    description: string;
 	    intent: string;
 	    lessons: string;
+	    resolve: string;
 	    trustedOp: string;
 	    script: string;
 	    scriptLang: string;
@@ -8746,6 +9088,7 @@ export namespace workbenchtools {
 	        this.description = source["description"];
 	        this.intent = source["intent"];
 	        this.lessons = source["lessons"];
+	        this.resolve = source["resolve"];
 	        this.trustedOp = source["trustedOp"];
 	        this.script = source["script"];
 	        this.scriptLang = source["scriptLang"];

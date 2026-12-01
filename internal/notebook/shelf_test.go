@@ -64,13 +64,23 @@ func TestExportSkillPackageStripsPrivateFiles(t *testing.T) {
 	if same.SideBySide || same.Rel != rel {
 		t.Fatalf("same content should stay in place, got %+v", same)
 	}
-	// 装回旧快照：正文不同，才并排，避免覆盖当前修改。
+	// 装回旧快照：覆盖正本，先留下安装前版本，不另建目录@版本。
 	side, err := s.InstallSkillPackage(manifest.ID, manifest.Version)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !side.SideBySide || side.Rel == rel {
-		t.Fatalf("expected side-by-side, got %+v", side)
+	if side.SideBySide || side.Rel != rel {
+		t.Fatalf("install stays on canonical dir, got %+v", side)
+	}
+	body, err := os.ReadFile(filepath.Join(abs, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "# 示例") || strings.Contains(string(body), "# 改过") {
+		t.Fatalf("canonical body = %s", body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "notebook", filepath.FromSlash(rel+"@"+manifest.Version))); !os.IsNotExist(err) {
+		t.Fatalf("side copy should not exist: %v", err)
 	}
 	cards, err = s.ListSkillShelf()
 	if err != nil {
@@ -80,11 +90,11 @@ func TestExportSkillPackageStripsPrivateFiles(t *testing.T) {
 		t.Fatalf("cards = %d", len(cards))
 	}
 	for _, card := range cards {
-		if card.Version == again.Version && !card.Installed {
-			t.Fatalf("current source should not offer install, card=%+v", card)
+		if card.Version == manifest.Version && (!card.Installed || card.InstalledRel != rel) {
+			t.Fatalf("old snapshot should be the canonical install, card=%+v", card)
 		}
-		if card.Version == manifest.Version && card.Installed && card.InstalledRel == rel {
-			t.Fatalf("old snapshot is not the current source, card=%+v", card)
+		if card.Version == again.Version && card.Installed {
+			t.Fatalf("replaced source should not stay installed, card=%+v", card)
 		}
 	}
 }

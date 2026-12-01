@@ -1,5 +1,6 @@
 import { EventsOn, WindowShow, WindowUnminimise } from '../../../wailsjs/runtime/runtime'
 import { useAppStore } from '../../stores/appStore'
+import { useAgentStore } from '../../stores/agentStore'
 import { dispatchWorkbenchCommand } from '../../workbench/workbenchCommandBus'
 import { Capability } from '../../workbench/capabilities'
 import type { ProductId } from '../../shell/products'
@@ -354,6 +355,36 @@ function asProductId(v: unknown): ProductId | null {
 export function subscribeAgentUiActions() {
   return EventsOn('agent:ui_action', (raw: Record<string, unknown>) => {
     dispatchAgentUiAction(raw)
+  })
+}
+
+/**
+ * subscribeCursorJobConsume WWB Drain 领到出队任务。
+ * 无头 = 不打开侧栏；后端仍 AgentChat + Skill。对话由 Runner 推送，勿再 autoSend。
+ * openPanel===true 时才展开侧栏（兼容旧事件 / 调试）。
+ */
+export function subscribeCursorJobConsume() {
+  return EventsOn('cursor-job:consume', (raw: Record<string, unknown>) => {
+    bringWorkbenchForward()
+    const text = String(raw.text ?? '').trim()
+    const openPanel = raw.openPanel === true
+    if (text) {
+      setStatus(openPanel ? `出队消费中 · ${text.slice(0, 24)}` : `出队后台 Agent · ${text.slice(0, 24)}`)
+    }
+    if (!openPanel) {
+      return
+    }
+    const store = useAgentStore.getState()
+    store.setPanelOpen(true)
+    store.setView('chat')
+    const skillIds = Array.isArray(raw.skillIds)
+      ? (raw.skillIds as unknown[]).map((x) => String(x)).filter(Boolean)
+      : ['运维/Cursor 代发']
+    store.applyDraft({
+      mentions: [],
+      skillIds,
+      autoSend: false,
+    })
   })
 }
 
