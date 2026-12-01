@@ -50,18 +50,19 @@ interface Props {
   onSelectFolder: (folderId: string) => void
   onSearchChange: (q: string) => void
   onOpenNote: (id: string) => void
-  onDeleteGroup: (id: string, title: string) => void
-  onDeleteNote: (id: string, title: string) => void
-  onMakeNoteRole: (noteId: string, role: NoteRole) => void
-  onBatchDelete: (ids: string[]) => Promise<void>
-  onRefresh: () => void | Promise<void>
+  /** 选用模式不改目录，这些回调可省略。 */
+  onDeleteGroup?: (id: string, title: string) => void
+  onDeleteNote?: (id: string, title: string) => void
+  onMakeNoteRole?: (noteId: string, role: NoteRole) => void
+  onBatchDelete?: (ids: string[]) => Promise<void>
+  onRefresh?: () => void | Promise<void>
   onRevealWorkspace?: () => void | Promise<void>
-  onRevealPath: (rel: string) => void | Promise<void>
-  onRenamePath: (rel: string, newName: string) => Promise<void>
-  onMovePath: (fromRel: string, destDirRel: string) => Promise<void>
-  onCopyPath: (fromRel: string, destDirRel: string) => Promise<void>
-  onCreateDirInline: (parentRel: string, name: string) => Promise<void>
-  onCreateFileInline: (parentRel: string, name: string) => Promise<void>
+  onRevealPath?: (rel: string) => void | Promise<void>
+  onRenamePath?: (rel: string, newName: string) => Promise<void>
+  onMovePath?: (fromRel: string, destDirRel: string) => Promise<void>
+  onCopyPath?: (fromRel: string, destDirRel: string) => Promise<void>
+  onCreateDirInline?: (parentRel: string, name: string) => Promise<void>
+  onCreateFileInline?: (parentRel: string, name: string) => Promise<void>
   refreshing?: boolean
   /** 只展示该目录子树（单根；与 scopeRootIds 二选一，多根优先）。 */
   scopeRootId?: string
@@ -74,6 +75,8 @@ interface Props {
   onProjectBindingChanged?: () => void | Promise<void>
   /** 多选笔记后「生成整理页」（运维壳挂载）。 */
   onComposeBrief?: (noteIds: string[]) => void
+  /** 只选用树：点笔记即选定，不提供新建、删除和右键。 */
+  pick?: boolean
 }
 
 /** NotebookSidebar 笔记本侧栏：目录 + 笔记文件树（真路径操作）。 */
@@ -86,18 +89,18 @@ export function NotebookSidebar({
   onSelectFolder,
   onSearchChange,
   onOpenNote,
-  onDeleteGroup,
-  onDeleteNote,
-  onMakeNoteRole,
-  onBatchDelete,
-  onRefresh,
+  onDeleteGroup = () => {},
+  onDeleteNote = () => {},
+  onMakeNoteRole = () => {},
+  onBatchDelete = async () => {},
+  onRefresh = () => {},
   onRevealWorkspace,
-  onRevealPath,
-  onRenamePath,
-  onMovePath,
-  onCopyPath,
-  onCreateDirInline,
-  onCreateFileInline,
+  onRevealPath = async () => {},
+  onRenamePath = async () => {},
+  onMovePath = async () => {},
+  onCopyPath = async () => {},
+  onCreateDirInline = async () => {},
+  onCreateFileInline = async () => {},
   refreshing = false,
   scopeRootId = '',
   scopeRootIds,
@@ -105,6 +108,7 @@ export function NotebookSidebar({
   projectByDir = {},
   onProjectBindingChanged,
   onComposeBrief,
+  pick = false,
 }: Props) {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -188,8 +192,9 @@ export function NotebookSidebar({
   }, [groups])
 
   useEffect(() => {
+    if (pick) return
     void refreshVersionFlags()
-  }, [refreshVersionFlags])
+  }, [pick, refreshVersionFlags])
 
   const selectionCount = useMemo(
     () => Object.keys(selectedNotes).filter((id) => selectedNotes[id]).length,
@@ -331,6 +336,7 @@ export function NotebookSidebar({
   }
 
   const onTagActivate = (tag: ResourceTag) => {
+    if (pick) return
     const kind = tag.action?.kind || ''
     const payload = tag.action?.payload || {}
     if (kind === TAG_OPEN_VERSION_HISTORY) {
@@ -481,6 +487,7 @@ export function NotebookSidebar({
     e.preventDefault()
     e.stopPropagation()
     setDropOver('')
+    if (pick) return
     const from = e.dataTransfer.getData('text/wwb-notebook-rel')
     if (!from || !canMoveInto(from, folderId)) return
     try {
@@ -494,7 +501,7 @@ export function NotebookSidebar({
 
   return (
     <section className={`sidebar-section notebook-list-section${compact ? ' is-compact' : ''}`}>
-      {!compact ? (
+      {!compact && !pick ? (
         <div className="sidebar-header notebook-explorer-header">
           <button
             type="button"
@@ -534,7 +541,7 @@ export function NotebookSidebar({
             </button>
           </div>
         </div>
-      ) : (
+      ) : !pick ? (
         <div className="sidebar-header notebook-explorer-header is-compact">
           <div className="sidebar-header-actions">
             <button
@@ -555,7 +562,7 @@ export function NotebookSidebar({
             </button>
           </div>
         </div>
-      )}
+      ) : null}
 
       {!compact ? (
         <div className="notebook-filter-bar">
@@ -569,7 +576,7 @@ export function NotebookSidebar({
         </div>
       ) : null}
 
-      {selectionCount > 0 && (
+      {!pick && selectionCount > 0 && (
         <div className="notebook-selection-bar">
           <span className="pane-meta">{t('notebook.selectedCount', { count: selectionCount })}</span>
           <button type="button" className="wn-btn wn-btn-xs wn-btn-ghost" {...pressProps(clearSelection)}>
@@ -609,12 +616,16 @@ export function NotebookSidebar({
           if ((e.target as HTMLElement).closest('.notebook-tree-folder, .notebook-tree-note')) return
           onSelectFolder(treeRootId)
         }}
-        onContextMenu={(e) => {
-          if ((e.target as HTMLElement).closest('.notebook-tree-folder, .notebook-tree-note')) return
-          e.preventDefault()
-          onSelectFolder(treeRootId)
-          setCtx({ kind: 'root', x: e.clientX, y: e.clientY })
-        }}
+        onContextMenu={
+          pick
+            ? undefined
+            : (e) => {
+                if ((e.target as HTMLElement).closest('.notebook-tree-folder, .notebook-tree-note')) return
+                e.preventDefault()
+                onSelectFolder(treeRootId)
+                setCtx({ kind: 'root', x: e.clientX, y: e.clientY })
+              }
+        }
         onDragOver={(e) => {
           e.preventDefault()
           setDropOver(treeRootId)
@@ -649,13 +660,14 @@ export function NotebookSidebar({
           onDropFolder={onDropFolder}
           commitInline={commitInline}
           onInlineKey={onInlineKey}
+          pick={pick}
           onTagActivate={onTagActivate}
           emptyHint={search.trim() ? t('notebook.noMatch') : t('notebook.noNotes')}
           t={t}
         />
       </div>
 
-      {ctx && (
+      {!pick && ctx && (
         <NotebookSidebarContextMenu
           ctx={ctx}
           onDismiss={() => setCtx(null)}
@@ -682,6 +694,8 @@ export function NotebookSidebar({
         />
       )}
 
+      {!pick ? (
+      <>
       <ConfirmDialog
         open={deleteConfirmOpen}
         title={t('notebook.batchDeleteTitle')}
@@ -701,6 +715,8 @@ export function NotebookSidebar({
           void refreshVersionFlags()
         }}
       />
+      </>
+      ) : null}
     </section>
   )
 }

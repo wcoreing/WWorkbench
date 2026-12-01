@@ -594,6 +594,10 @@ export function KillLocalPortProcesses(arg1, arg2) {
   return window['go']['app']['Service']['KillLocalPortProcesses'](arg1, arg2);
 }
 
+export function LinkHostNote(arg1, arg2) {
+  return window['go']['app']['Service']['LinkHostNote'](arg1, arg2);
+}
+
 export function ListActiveSSHForwards() {
   return window['go']['app']['Service']['ListActiveSSHForwards']();
 }
@@ -696,6 +700,10 @@ export function ListHTTPFolders() {
 
 export function ListHTTPRequests() {
   return window['go']['app']['Service']['ListHTTPRequests']();
+}
+
+export function ListHostNoteLinks() {
+  return window['go']['app']['Service']['ListHostNoteLinks']();
 }
 
 export function ListHostProjects(arg1) {
@@ -1328,6 +1336,10 @@ export function TrustSSHHost(arg1, arg2) {
 
 export function UninstallEnvVersion(arg1, arg2, arg3) {
   return window['go']['app']['Service']['UninstallEnvVersion'](arg1, arg2, arg3);
+}
+
+export function UnlinkHostNote(arg1, arg2) {
+  return window['go']['app']['Service']['UnlinkHostNote'](arg1, arg2);
 }
 
 export function UpdateContainerSpec(arg1, arg2, arg3) {

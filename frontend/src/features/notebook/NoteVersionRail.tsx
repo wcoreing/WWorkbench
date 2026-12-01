@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n'
 import { notify } from '../../notify'
 import { askConfirm } from '../../utils/askConfirm'
 import { basenameRel } from './notebookPathOps'
+import { versionSubjectLabel } from './versionSubject'
 
 type VersionItem = { hash: string; short: string; subject: string; when: string }
 type FileDiff = { path: string; add: number; del: number; lines?: { kind: string; text: string }[] }
@@ -13,15 +14,6 @@ type Props = {
   noteId: string
   onRestored?: () => void
   onDiff: (diff: FileDiff | null, empty: boolean) => void
-}
-
-function subjectLabel(subject: string): string {
-  const s = (subject || '').trim()
-  if (!s) return '—'
-  if (s.startsWith('update_skill:')) return s.slice('update_skill:'.length).trim() || s
-  if (s.startsWith('写前检查点')) return s
-  if (s.startsWith('restore:')) return `↩ ${s.slice('restore:'.length).trim() || s}`
-  return s
 }
 
 /** NoteVersionRail 弹窗内的版本栏。点一行只看本件相对当前正文的 diff。 */
@@ -92,7 +84,7 @@ export function NoteVersionRail({ noteId, onRestored, onDiff }: Props) {
       title: t('notebook.dirVersionRestoreTitle'),
       message: t('notebook.dirVersionRestoreMsg', {
         short: v.short || v.hash.slice(0, 7),
-        subject: subjectLabel(v.subject),
+        subject: versionSubjectLabel(v.subject),
       }),
       confirmLabel: t('notebook.dirVersionRestore'),
       danger: true,
@@ -145,7 +137,7 @@ export function NoteVersionRail({ noteId, onRestored, onDiff }: Props) {
               <button type="button" className="notebook-version-rail-row" {...pressProps(() => void showDiff(v.hash))}>
                 <span className="notebook-version-rail-short">{v.short || v.hash.slice(0, 7)}</span>
                 {current ? <span className="notebook-version-rail-badge">{t('notebook.dirVersionHead')}</span> : null}
-                <span className="notebook-version-rail-subject">{subjectLabel(v.subject)}</span>
+                <span className="notebook-version-rail-subject">{versionSubjectLabel(v.subject)}</span>
               </button>
               {!current ? (
                 <button type="button" className="notebook-version-rail-restore" title={t('notebook.dirVersionRestore')} {...pressProps(() => void restore(v))}>

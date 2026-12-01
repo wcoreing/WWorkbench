@@ -70,6 +70,8 @@ export function NotebookSidebarTree(props: {
   commitInline: () => Promise<void>
   onInlineKey: (e: KeyboardEvent<HTMLInputElement>) => void
   onTagActivate: (tag: ResourceTag) => void
+  /** 选用：不拖拽、不勾选、不打开右键。 */
+  pick?: boolean
   emptyHint: string
   t: TFn
 }) {
@@ -104,6 +106,7 @@ export function NotebookSidebarTree(props: {
     commitInline,
     onInlineKey,
     onTagActivate,
+    pick = false,
     emptyHint,
     t,
   } = props
@@ -172,23 +175,27 @@ export function NotebookSidebarTree(props: {
                   dropOver === n.id ? ' is-drop-over' : ''
                 }`}
                 style={{ paddingLeft: 8 + rowDepth * 14 }}
-                draggable={!isProtectedDir(n.id)}
-                onDragStart={(e) => onDragStart(n.id, e)}
-                onDragOver={(e) => onDragOverFolder(n.id, e)}
-                onDragLeave={() => setDropOver((cur) => (cur === n.id ? '' : cur))}
-                onDrop={(e) => void onDropFolder(n.id, e)}
+                draggable={!pick && !isProtectedDir(n.id)}
+                onDragStart={pick ? undefined : (e) => onDragStart(n.id, e)}
+                onDragOver={pick ? undefined : (e) => onDragOverFolder(n.id, e)}
+                onDragLeave={pick ? undefined : () => setDropOver((cur) => (cur === n.id ? '' : cur))}
+                onDrop={pick ? undefined : (e) => void onDropFolder(n.id, e)}
                 onClick={() => {
                   const already = selectedFolderId === n.id
                   onSelectFolder(n.id)
                   if (already) toggleExpand(n.id)
                   else setExpanded((m) => ({ ...m, [n.id]: true }))
                 }}
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  onSelectFolder(n.id)
-                  if (group) setCtx({ kind: 'folder', x: e.clientX, y: e.clientY, group })
-                }}
+                onContextMenu={
+                  pick
+                    ? undefined
+                    : (e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        onSelectFolder(n.id)
+                        if (group) setCtx({ kind: 'folder', x: e.clientX, y: e.clientY, group })
+                      }
+                }
               >
                 <span className="notebook-tree-chevron" aria-hidden>
                   <span className={`tree-chevron${open ? ' is-open' : ''}`} />
@@ -227,14 +234,18 @@ export function NotebookSidebarTree(props: {
                 checked ? ' is-batch-selected' : ''
               }`}
               style={{ paddingLeft: 8 + rowDepth * 14 }}
-              draggable
-              onDragStart={(e) => onDragStartNote(note, e)}
+              draggable={!pick}
+              onDragStart={pick ? undefined : (e) => onDragStartNote(note, e)}
               onClick={() => onOpenNote(note.id)}
-              onContextMenu={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setCtx({ kind: 'note', x: e.clientX, y: e.clientY, note })
-              }}
+              onContextMenu={
+                pick
+                  ? undefined
+                  : (e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setCtx({ kind: 'note', x: e.clientX, y: e.clientY, note })
+                    }
+              }
             >
               <span className="notebook-tree-chevron" aria-hidden />
               <span className="notebook-tree-note-icon" aria-hidden>
@@ -256,14 +267,16 @@ export function NotebookSidebarTree(props: {
                 </span>
               ) : null}
               <ResourceTags tags={resolveNoteResourceTags(note, tagLabels)} onActivate={onTagActivate} />
-              <input
-                type="checkbox"
-                className="notebook-note-check"
-                checked={checked}
-                onClick={(e) => toggleNoteSelected(note.id, e)}
-                onChange={() => {}}
-                title={t('notebook.batch')}
-              />
+              {pick ? null : (
+                <input
+                  type="checkbox"
+                  className="notebook-note-check"
+                  checked={checked}
+                  onClick={(e) => toggleNoteSelected(note.id, e)}
+                  onChange={() => {}}
+                  title={t('notebook.batch')}
+                />
+              )}
             </div>
           </li>
         )

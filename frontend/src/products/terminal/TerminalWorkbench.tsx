@@ -8,10 +8,17 @@ import { ContextMenu } from '../../components/ContextMenu'
 import { EmptyState } from '../../components/EmptyState'
 import {
   ProductLayout,
+  ResizeHandle,
   rememberScalarSize,
   recallScalarSize,
   useResizable,
 } from '../../components/layout'
+import { HostNoteBranch } from '../../features/terminal/HostNoteBranch'
+import { NotebookIDE } from '../../features/notebook/NotebookIDE'
+import { dirRelFromNoteId } from '../../features/notebook/noteModel'
+import { basenameRel } from '../../features/notebook/notebookPathOps'
+import { HostNotePicker } from '../../features/terminal/HostNotePicker'
+import { useHostNoteLinks } from '../../features/terminal/hostNotes'
 import { TabContextMenu, openTabContextMenu, type TabContextMenuState } from '../../components/TabContextMenu'
 import {
   IconDocker,
@@ -161,6 +168,17 @@ export function TerminalWorkbench() {
     defaultSize: 220,
     min: 180,
     max: 480,
+  })
+  const hostNotes = useHostNoteLinks()
+  const [hostDoc, setHostDoc] = useState<{ hostId: string; noteId: string } | null>(null)
+  const [hostNotePickerHost, setHostNotePickerHost] = useState<string | null>(null)
+  const { size: hostDocWidth, onResizeStart: onHostDocResizeStart } = useResizable({
+    axis: 'x',
+    storageKey: 'terminal_host_doc_width',
+    defaultSize: 360,
+    min: 240,
+    max: 720,
+    invert: true,
   })
   const toggleSidebarCollapse = useCallback(() => {
     setSidebarCollapsed((prev) => {
@@ -1253,20 +1271,38 @@ export function TerminalWorkbench() {
                         return (
                           <li
                             key={h.id}
-                            className={`conn-item ${hostItemActive(h.id) ? 'active' : ''} ${connectedHostIds.has(h.id) ? 'connected' : ''}`}
-                            {...assetDragRowProps(mentionSSH(h), () => void openRecentHostWindow({ ...h, kind: 'ssh' }))}
-                            onContextMenu={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setCtxMenu({ x: e.clientX, y: e.clientY, host: { ...h, kind: 'ssh' } })
-                            }}
+                            className={`conn-item is-host ${hostItemActive(h.id) ? 'active' : ''} ${connectedHostIds.has(h.id) ? 'connected' : ''}`}
                           >
-                            <div className="conn-meta">
+                            <div
+                              className="conn-meta"
+                              {...assetDragRowProps(mentionSSH(h), () => void openRecentHostWindow({ ...h, kind: 'ssh' }))}
+                              onContextMenu={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setCtxMenu({ x: e.clientX, y: e.clientY, host: { ...h, kind: 'ssh' } })
+                              }}
+                            >
                               <span className="conn-name">{h.name}</span>
                               <span className="conn-host" title={hostLine}>
                                 {hostLine}
                               </span>
                             </div>
+                            <HostNoteBranch
+                              notes={hostNotes.forHost(h.id)}
+                              activeNoteId={hostDoc?.hostId === h.id ? hostDoc.noteId : ''}
+                              onOpen={(noteId) =>
+                                setHostDoc((open) =>
+                                  open && open.hostId === h.id && open.noteId === noteId ? null : { hostId: h.id, noteId },
+                                )
+                              }
+                              onUnlink={(noteId) => {
+                                void hostNotes.unlink(h.id, noteId).then(() => {
+                                  setHostDoc((open) =>
+                                    open && open.hostId === h.id && open.noteId === noteId ? null : open,
+                                  )
+                                }).catch((e: Error) => setStatusMessage(e.message))
+                              }}
+                            />
                           </li>
                         )
                       })}
@@ -1324,6 +1360,7 @@ export function TerminalWorkbench() {
       >
 
         <main className="app-main terminal-main">
+          <div className="terminal-stage">
           <div className="editor-chrome terminal-editor-chrome">
             <div className="wn-tabs" ref={tabStripRef}>
               {tabs.map((t) => (
@@ -1430,7 +1467,42 @@ export function TerminalWorkbench() {
               </div>
             ))}
           </div>
+          </div>
+          {hostDoc ? (
+            <>
+              <ResizeHandle
+                axis="x"
+                onMouseDown={onHostDocResizeStart}
+                title={t('common.resizeWidth')}
+              />
+              <aside className="host-note-dock" style={{ width: hostDocWidth, minWidth: hostDocWidth }}>
+                <NotebookIDE
+                  hideTree
+                  scopeRootId={dirRelFromNoteId(hostDoc.noteId)}
+                  preferredNoteId={hostDoc.noteId}
+                  title={basenameRel(hostDoc.noteId)}
+                  autoOpenEntry
+                  className="host-note-ide"
+                />
+              </aside>
+            </>
+          ) : null}
         </main>
+        <HostNotePicker
+          open={Boolean(hostNotePickerHost)}
+          onClose={() => setHostNotePickerHost(null)}
+          onPick={(noteId) => {
+            const hostId = hostNotePickerHost
+            if (!hostId) return
+            void hostNotes
+              .link(hostId, noteId)
+              .then(() => {
+                setHostNotePickerHost(null)
+                setHostDoc({ hostId, noteId })
+              })
+              .catch((e: Error) => setStatusMessage(e.message))
+          }}
+        />
       </ProductLayout>
 
       <TerminalAddModal
@@ -1686,6 +1758,20 @@ export function TerminalWorkbench() {
               })}
             >
               {t('terminal.ctxForward')}
+            </button>
+          )}
+          {ctxMenu.host.kind === 'ssh' && (
+            <button
+              type="button"
+              className="wn-context-item wn-context-item-indent"
+              {...pressProps(() => {
+                const host = ctxMenu.host
+                if (host === 'local' || host.kind !== 'ssh') return
+                setCtxMenu(null)
+                setHostNotePickerHost(host.id)
+              })}
+            >
+              {t('terminal.hostNoteAdd')}
             </button>
           )}
           <button

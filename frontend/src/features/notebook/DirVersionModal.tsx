@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n'
 import { notify } from '../../notify'
 import { askConfirm } from '../../utils/askConfirm'
 import { basenameRel } from './notebookPathOps'
+import { versionSubjectLabel } from './versionSubject'
 import '../../components/ui.css'
 
 export type DirVersionItem = {
@@ -28,20 +29,6 @@ function formatWhen(when: string): string {
   if (Number.isNaN(d.getTime())) return s
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-function subjectLabel(subject: string): string {
-  const s = (subject || '').trim()
-  if (!s) return '—'
-  if (s.startsWith('update_skill:')) return s.slice('update_skill:'.length).trim() || s
-  if (s.startsWith('restore:')) return `↩ ${s.slice('restore:'.length).trim() || s}`
-  if (s.startsWith('update_skill:')) return s.slice('update_skill:'.length).trim() || s
-  if (s.startsWith('save_workflow:')) return s.slice('save_workflow:'.length).trim() || s
-  if (s === 'create_version' || s === 'ui_pin' || s === 'ui_create_version') return '手动创建'
-  if (s.startsWith('create_version')) return s.slice('create_version'.length).replace(/^[:：]\s*/, '') || '手动创建'
-  if (s.startsWith('ui_pin')) return s.slice('ui_pin'.length).replace(/^[:：]\s*/, '') || '手动创建'
-  if (s.startsWith('pin:')) return s.slice('pin:'.length).trim() || s
-  return s
 }
 
 /** DirVersionModal 目录版本历史。 */
@@ -126,7 +113,7 @@ export function DirVersionModal({ open, dirRel, onClose, onRestored }: Props) {
       title: t('notebook.dirVersionRestoreTitle'),
       message: t('notebook.dirVersionRestoreMsg', {
         short: v.short || v.hash.slice(0, 7),
-        subject: subjectLabel(v.subject),
+        subject: versionSubjectLabel(v.subject),
       }),
       confirmLabel: t('notebook.dirVersionRestore'),
       danger: true,
@@ -213,7 +200,7 @@ export function DirVersionModal({ open, dirRel, onClose, onRestored }: Props) {
                       {short}
                     </code>
                     <span className="notebook-version-subject" title={v.subject}>
-                      {subjectLabel(v.subject)}
+                      {versionSubjectLabel(v.subject)}
                     </span>
                     <span className="notebook-version-when">{formatWhen(v.when)}</span>
                     <span className="notebook-version-actions">

@@ -444,6 +444,19 @@ CREATE INDEX IF NOT EXISTS idx_cursor_jobs_updated ON cursor_jobs(updated_at DES
 	if err != nil {
 		return errno.Wrap(errno.CodeStoreFailed, "迁移 Cursor 出队表失败", err)
 	}
+	_, err = s.db.Exec(`
+CREATE TABLE IF NOT EXISTS host_note_links (
+  host_id TEXT NOT NULL,
+  note_id TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (host_id, note_id)
+);
+CREATE INDEX IF NOT EXISTS idx_host_note_links_host ON host_note_links(host_id, sort_order, created_at);
+`)
+	if err != nil {
+		return errno.Wrap(errno.CodeStoreFailed, "迁移主机文档关联表失败", err)
+	}
 	return nil
 }
 

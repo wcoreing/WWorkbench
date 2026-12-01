@@ -301,6 +301,8 @@ export function InstallSkillShelf(arg1:string,arg2:string):Promise<app.ApiResult
 
 export function KillLocalPortProcesses(arg1:number,arg2:boolean):Promise<app.ApiResult_WWorkbench_internal_model_LocalPortKillResultDO_>;
 
+export function LinkHostNote(arg1:string,arg2:string):Promise<app.ApiResult_map_string_interface____>;
+
 export function ListActiveSSHForwards():Promise<app.ApiResult___WWorkbench_internal_model_SSHForwardActiveDO_>;
 
 export function ListAgentCapabilities():Promise<app.ApiResult___WWorkbench_internal_model_AgentCapabilityDO_>;
@@ -352,6 +354,8 @@ export function ListHTTPEnvironments():Promise<app.ApiResult___WWorkbench_intern
 export function ListHTTPFolders():Promise<app.ApiResult___WWorkbench_internal_model_HTTPFolderDO_>;
 
 export function ListHTTPRequests():Promise<app.ApiResult___WWorkbench_internal_model_HTTPSavedRequestDO_>;
+
+export function ListHostNoteLinks():Promise<app.ApiResult_map_string_interface____>;
 
 export function ListHostProjects(arg1:string):Promise<app.ApiResult___WWorkbench_internal_model_HostProjectDO_>;
 
@@ -668,6 +672,8 @@ export function TransferSFTPUpload(arg1:string,arg2:string,arg3:string,arg4:stri
 export function TrustSSHHost(arg1:string,arg2:number):Promise<app.ApiResult_bool_>;
 
 export function UninstallEnvVersion(arg1:string,arg2:string,arg3:string):Promise<app.ApiResult_bool_>;
+
+export function UnlinkHostNote(arg1:string,arg2:string):Promise<app.ApiResult_bool_>;
 
 export function UpdateContainerSpec(arg1:string,arg2:string,arg3:model.ContainerUpdateDO):Promise<app.ApiResult_WWorkbench_internal_model_ContainerDO_>;
 

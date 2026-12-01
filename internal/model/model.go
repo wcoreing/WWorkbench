@@ -1332,6 +1332,14 @@ type NoteSummaryDO struct {
 	UpdatedAt    int64  `json:"updatedAt"`
 }
 
+// HostNoteLinkDO 一台 SSH 主机挂上的文档。关联不改笔记自己的 sshHostId。
+type HostNoteLinkDO struct {
+	HostID    string `json:"hostId"`
+	NoteID    string `json:"noteId"`
+	Title     string `json:"title"`
+	SortOrder int    `json:"sortOrder"`
+}
+
 // NotebookUIDO 笔记本 UI 状态（打开的标签页）。
 type NotebookUIDO struct {
 	OpenTabIDs  []string `json:"openTabIds"`

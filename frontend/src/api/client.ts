@@ -286,6 +286,7 @@ import {
   InstallEnvManager,
   EnsureEnvVersion,
   UninstallEnvVersion,
+  UnlinkHostNote,
   ListEnvPresets,
   SaveEnvPreset,
   DeleteEnvPreset,
@@ -297,6 +298,8 @@ import {
   SaveNotebookGroup,
   DeleteNotebookGroup,
   ApplyNotebookLayout,
+  LinkHostNote,
+  ListHostNoteLinks,
   ListNotes,
   SearchNotes,
   GetNote,
@@ -1094,6 +1097,14 @@ export const api = {
   saveNotebookGroup: (g: model.NotebookGroupDO) => unwrap(() => SaveNotebookGroup(g)),
   applyNotebookLayout: (layout: model.NotebookLayoutDO) => unwrap(() => ApplyNotebookLayout(layout)),
   deleteNotebookGroup: (id: string) => unwrap(() => DeleteNotebookGroup(id)),
+  listHostNoteLinks: async () => {
+    const raw = (await unwrap(() => ListHostNoteLinks())) as {
+      links?: { hostId: string; noteId: string; title: string; sortOrder?: number }[]
+    }
+    return Array.isArray(raw?.links) ? raw.links : []
+  },
+  linkHostNote: (hostId: string, noteId: string) => unwrap(() => LinkHostNote(hostId, noteId)),
+  unlinkHostNote: (hostId: string, noteId: string) => unwrap(() => UnlinkHostNote(hostId, noteId)),
   listNotes: async () => asArray(await unwrap(() => ListNotes())),
   listSkillShelf: async () => asArray(await unwrap(() => ListSkillShelf())),
   listSkillPackages: async (prefix = '') =>
