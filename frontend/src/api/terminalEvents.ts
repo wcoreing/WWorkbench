@@ -23,10 +23,25 @@ export function onTerminalOutput(handler: (event: TerminalOutputEvent) => void):
   })
 }
 
+const endedSessions = new Set<string>()
+
+/** markTerminalSessionEnded 记下 PTY 已退出。未记下的会话视为仍在执行，禁止换掉。 */
+export function markTerminalSessionEnded(sessionId: string) {
+  const id = sessionId.trim()
+  if (id) endedSessions.add(id)
+}
+
+/** isTerminalSessionEnded 该会话是否已经收到关闭事件。 */
+export function isTerminalSessionEnded(sessionId: string): boolean {
+  return endedSessions.has(sessionId)
+}
+
 /** onTerminalClosed 订阅终端关闭。 */
 export function onTerminalClosed(handler: (sessionId: string) => void): () => void {
   return EventsOn('terminal:closed', (...args: unknown[]) => {
     const evt = parseTerminalEvent(args[0])
-    if (evt) handler(evt.sessionId)
+    if (!evt) return
+    markTerminalSessionEnded(evt.sessionId)
+    handler(evt.sessionId)
   })
 }

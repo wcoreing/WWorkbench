@@ -334,7 +334,11 @@ func guardEpisodeMandate(d *Deps, name string, args json.RawMessage) (ToolResult
 	if d.MCPConfirm != nil {
 		d.MCPConfirm.EmitStage("episode", "等待回答 · "+reason, ep.Intent, mandateLine(ep.Mandate), name)
 	}
-	return Fail("超出本任务授权：" + reason + "。已停在任务板「等待回答」。不要扩大授权继续执行，等人确认后再开。"), true
+	return FailGuide(
+		"超出本任务授权："+reason,
+		"tool="+name,
+		"已停在任务板「等待回答」。不要换主机、目录或命令再调一次。等人确认后再开。",
+	), true
 }
 
 func observeEpisode(d *Deps, name string, args json.RawMessage, res ToolResult) {

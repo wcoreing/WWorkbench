@@ -124,6 +124,7 @@ export function subscribeAgentEvents(handlers: {
   onToolEnd?: (evt: AgentToolEvent) => void
   onOfferChoices?: (evt: AgentOfferChoicesEvent) => void
   onDone?: (evt: AgentDoneEvent) => void
+  onMode?: (threadId: string, mode: string) => void
 }) {
   const unsubs: Array<() => void> = []
   if (handlers.onUser) {
@@ -244,6 +245,13 @@ export function subscribeAgentEvents(handlers: {
             items,
           }),
         )
+      }),
+    )
+  }
+  if (handlers.onMode) {
+    unsubs.push(
+      EventsOn('agent:mode', (raw: Record<string, unknown>) => {
+        deferUI(() => handlers.onMode!(String(raw.threadId ?? ''), String(raw.mode ?? '')))
       }),
     )
   }

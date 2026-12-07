@@ -156,7 +156,7 @@ func (s *Service) ListMemoryNotesForContext(sshHostIDs []string, connectionID st
 		}
 	}
 	connID := strings.TrimSpace(connectionID)
-	var booklet, bound, global []model.NoteSummaryDO
+	var booklet, bound []model.NoteSummaryDO
 	for _, n := range all {
 		inBook := NoteUnderBooklet(n.ID, bookletPrefixes)
 		hostHit := false
@@ -164,24 +164,18 @@ func (s *Service) ListMemoryNotesForContext(sshHostIDs []string, connectionID st
 			_, hostHit = hostSet[n.SSHHostID]
 		}
 		connHit := connID != "" && n.ConnectionID != "" && n.ConnectionID == connID
-		if inBook || hostHit || connHit {
-			if inBook {
-				booklet = append(booklet, n)
-			} else {
-				bound = append(bound, n)
-			}
+		if !inBook && !hostHit && !connHit {
 			continue
 		}
-		if n.SSHHostID == "" && n.ConnectionID == "" {
-			global = append(global, n)
+		if inBook {
+			booklet = append(booklet, n)
+		} else {
+			bound = append(bound, n)
 		}
 	}
 	out := make([]model.NoteSummaryDO, 0, limit)
 	out = append(out, booklet...)
 	out = append(out, bound...)
-	if len(out) < limit {
-		out = append(out, global...)
-	}
 	if len(out) > limit {
 		out = out[:limit]
 	}

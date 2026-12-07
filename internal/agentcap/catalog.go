@@ -788,6 +788,11 @@ func Catalog() []Item {
 			Description:    "确认或拒绝 agent_chat 返回的 pendingId，并等待续跑结束",
 			DefaultEnabled: true,
 		},
+		{
+			Name: "agent_set_mode", Label: "切换侧栏模式", Risk: RiskSession,
+			Description:    "把侧栏线程切到 ask、plan 或 agent，不发送消息",
+			DefaultEnabled: true,
+		},
 	}
 }
 

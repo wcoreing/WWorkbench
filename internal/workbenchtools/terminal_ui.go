@@ -395,6 +395,35 @@ type terminalReconnectArgs struct {
 	LocalShell        bool   `json:"localShell"`
 }
 
+// refuseIfTerminalAlive 会话还在就不要关 PTY。执行中看不到输出不是断线。
+func refuseIfTerminalAlive(d *Deps, sessionID, hostID string, local bool) (ToolResult, bool) {
+	if d == nil || d.Terminals == nil {
+		return ToolResult{}, false
+	}
+	id := strings.TrimSpace(sessionID)
+	if id == "" {
+		var meta terminal.SessionTail
+		var err error
+		if local {
+			meta, err = d.Terminals.PeekLocalShellMeta()
+		} else if strings.TrimSpace(hostID) != "" {
+			meta, err = d.Terminals.PeekShellMeta("", hostID)
+		}
+		if err != nil {
+			return ToolResult{}, false
+		}
+		id = meta.SessionID
+	}
+	if id == "" || !d.Terminals.Alive(id) {
+		return ToolResult{}, false
+	}
+	return OKData(map[string]interface{}{
+		"reconnected": false,
+		"sessionId":   id,
+		"note":        "会话仍在运行，没有关闭重连。看不到新输出时用 get_shell_output 读当前页。只有面板出现「会话已结束」或读取报会话已关闭时才重连。",
+	}), true
+}
+
 // toolTerminalReconnect 重连可见终端（UI 联动 terminal_reconnect）。
 func toolTerminalReconnect(_ context.Context, d *Deps, raw json.RawMessage) ToolResult {
 	var in terminalReconnectArgs
@@ -420,6 +449,9 @@ func toolTerminalReconnect(_ context.Context, d *Deps, raw json.RawMessage) Tool
 	}
 	if in.LocalShell {
 		payload["localShell"] = true
+		if refused, ok := refuseIfTerminalAlive(d, sessionID, "", true); ok {
+			return refused
+		}
 		d.UIActions.Dispatch(UIActionTerminalReconnect, payload)
 		return OKData(map[string]interface{}{
 			"reconnecting": true,
@@ -441,6 +473,9 @@ func toolTerminalReconnect(_ context.Context, d *Deps, raw json.RawMessage) Tool
 		}
 		hostID = host.ID
 		payload["hostId"] = host.ID
+		if refused, ok := refuseIfTerminalAlive(d, sessionID, hostID, false); ok {
+			return refused
+		}
 		d.UIActions.Dispatch(UIActionTerminalReconnect, payload)
 		return OKData(map[string]interface{}{
 			"reconnecting": true,
@@ -453,6 +488,9 @@ func toolTerminalReconnect(_ context.Context, d *Deps, raw json.RawMessage) Tool
 	}
 	if hostID != "" {
 		payload["hostId"] = hostID
+	}
+	if refused, ok := refuseIfTerminalAlive(d, sessionID, hostID, false); ok {
+		return refused
 	}
 	d.UIActions.Dispatch(UIActionTerminalReconnect, payload)
 	out := map[string]interface{}{

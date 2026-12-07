@@ -180,7 +180,6 @@ func (r *Registry) registerBuiltins() {
 				},
 			},
 		},
-		MCPOnly: true,
 		Handler: toolGetAgentRules,
 	})
 	registerMCPCallLogTools(r)
@@ -521,7 +520,7 @@ func (r *Registry) registerBuiltins() {
 	})
 	r.add(ToolDef{
 		Name:        workbench.CapTerminalReconnect,
-		Description: "重连已打开的可见终端（本机/SSH/Docker）：关闭旧 PTY 并新开，面板保留历史输出。按 sessionId 或 hostId/hostOrName/localShell 定位；若尚无对应标签则新开连接。会话断开、[会话已结束] 后先调本工具再 shell_run/get_shell_output。",
+		Description: "仅当终端会话已经结束时重连：关闭已死的 PTY 并新开。会话仍在运行时直接返回 reconnected=false，不会关掉正在执行的命令。看不到输出用 get_shell_output，禁止为了等结果调用本工具。面板出现「会话已结束」或读取报会话已关闭后，再带 sessionId 调用。",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -1243,6 +1242,20 @@ func (r *Registry) registerBuiltins() {
 			"required": []interface{}{"pendingId"},
 		},
 		Handler: toolAgentConfirm,
+	})
+	r.add(ToolDef{
+		Name:        workbench.CapAgentSetMode,
+		Description: "切换侧栏对话模式 ask、plan 或 agent，不发送消息。之后 agent_chat 不传 mode 时沿用该模式。",
+		MCPOnly:     true,
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"threadId": map[string]interface{}{"type": "string", "description": "侧栏线程 id"},
+				"mode":     map[string]interface{}{"type": "string", "description": "ask | plan | agent"},
+			},
+			"required": []interface{}{"threadId", "mode"},
+		},
+		Handler: toolAgentSetMode,
 	})
 	registerSkillMarketTools(r)
 	registerBrowserTools(r)

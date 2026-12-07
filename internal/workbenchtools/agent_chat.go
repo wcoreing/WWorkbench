@@ -73,9 +73,6 @@ func toolAgentChat(ctx context.Context, d *Deps, raw json.RawMessage) ToolResult
 		return Fail("message 不能为空")
 	}
 	mode := strings.TrimSpace(in.Mode)
-	if mode == "" {
-		mode = "agent"
-	}
 	images := in.Images
 	if path := strings.TrimSpace(in.ImagePath); path != "" {
 		img, err := agentChatImageFromPath(path)
@@ -121,6 +118,40 @@ func agentChatImageFromPath(path string) (model.AgentChatImageDO, error) {
 		MIME: mime,
 		Data: base64.StdEncoding.EncodeToString(raw),
 	}, nil
+}
+
+// toolAgentSetMode 切换侧栏线程的 ask / plan / agent，不发送消息。
+func toolAgentSetMode(_ context.Context, d *Deps, raw json.RawMessage) ToolResult {
+	if d == nil || d.Agent == nil {
+		return Fail("Agent 未就绪")
+	}
+	var in struct {
+		ThreadID string `json:"threadId"`
+		Mode     string `json:"mode"`
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Fail("参数无效")
+	}
+	mode, err := parseAgentMode(in.Mode)
+	if err != nil {
+		return Fail(err.Error())
+	}
+	if err := d.Agent.SetThreadMode(in.ThreadID, mode); err != nil {
+		return Fail(err.Error())
+	}
+	return OKData(map[string]string{
+		"threadId": strings.TrimSpace(in.ThreadID),
+		"mode":     mode,
+	})
+}
+
+func parseAgentMode(mode string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "ask", "plan", "agent":
+		return strings.ToLower(strings.TrimSpace(mode)), nil
+	default:
+		return "", fmt.Errorf("mode 只能是 ask、plan、agent")
+	}
 }
 
 // toolAgentConfirm 同步确认待执行工具并等待续跑（MCP）。

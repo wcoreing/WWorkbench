@@ -23,6 +23,7 @@ import (
 type AgentSync interface {
 	ChatSync(ctx context.Context, req model.AgentChatRequestDO) (model.AgentChatSyncResultDO, error)
 	ConfirmSync(ctx context.Context, pendingID string, approved bool) (model.AgentChatSyncResultDO, error)
+	SetThreadMode(threadID, mode string) error
 }
 
 // Deps 工作台工具依赖（业务服务，非 Wails）。

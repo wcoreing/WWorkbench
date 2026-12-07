@@ -58,6 +58,7 @@ const (
 	CapPublishAgentSkill        = "publish_agent_skill"
 	CapAgentChat                = "agent_chat"
 	CapAgentConfirm             = "agent_confirm"
+	CapAgentSetMode             = "agent_set_mode"
 	CapOfferChoices             = "offer_choices"
 	CapBrowserStatus            = "browser_status"
 	CapBrowserListTabs          = "browser_list_tabs"

@@ -245,6 +245,10 @@ export function useAgentSession(opts: {
         )
         setPendingChoice(evt)
       },
+      onMode: (tid, mode) => {
+        if (!isActiveThread(tid)) return
+        if (mode === 'ask' || mode === 'plan' || mode === 'agent') setChatMode(mode)
+      },
       onDone: (evt) => {
         if (!isActiveThread(evt.threadId)) return
         cancelStreaming()
@@ -293,6 +297,7 @@ export function useAgentSession(opts: {
     setSessionPhase,
     setThreadSkillIds,
     setPendingTurnSkillIds,
+    setChatMode,
   ])
 
   const autoMentions = buildAutoMentions({

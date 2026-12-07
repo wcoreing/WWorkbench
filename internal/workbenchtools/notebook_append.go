@@ -59,6 +59,13 @@ func toolNotebookAppend(ctx context.Context, d *Deps, raw json.RawMessage) ToolR
 		if err != nil {
 			return Fail(err.Error())
 		}
+		if n.Role == model.NoteRoleSkill || notebook.SkillDirFromNoteID(n.ID) != "" {
+			return FailGuide(
+				"报表和草稿不能追加进 Skill 正文",
+				"appendToNoteId="+id,
+				"新建一篇标题含日期的笔记再写入。改 Skill 用 update_skill。",
+			)
+		}
 		if n.Content != "" {
 			n.Content += "\n\n---\n\n"
 		}

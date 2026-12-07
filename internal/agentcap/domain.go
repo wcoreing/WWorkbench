@@ -30,7 +30,7 @@ func DomainOf(name string) Domain {
 	n := strings.TrimSpace(name)
 	switch {
 	case n == "get_workbench_context", n == "recall_resource", n == "search_session",
-		n == "offer_choices", n == "get_agent_rules", n == "agent_chat", n == "agent_confirm",
+		n == "offer_choices", n == "get_agent_rules", n == "agent_chat", n == "agent_confirm", n == "agent_set_mode",
 		n == "get_task_summary", n == "context_bill":
 		return DomainCore
 	case n == "list_tree", n == "read_file", n == "grep", n == "write_file", n == "edit",

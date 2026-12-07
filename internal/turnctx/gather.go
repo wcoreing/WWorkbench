@@ -132,7 +132,7 @@ func Gather(ctx model.AgentContextDO, userText string) string {
 		b.WriteString("- 版本：构建自动快照；回滚 list_plugin_pack_releases → rollback_plugin_pack。pack 禁用时其 capabilities 对 Agent 不可用。\n")
 		b.WriteString("- 插件 UI 与「连库查表」两层：连库用 list_connections / execute_sql；改界面用 pack 工具。\n")
 	}
-	b.WriteString("- 容器启停/删除用 start_container / stop_container / remove_container（会确认）。shell_run=注入给人看（pip/下载/训练）；shell_probe=无头只读短探针；看可见终端输出用 get_shell_output 按需分页；会话断开用 terminal_reconnect。\n")
+	b.WriteString("- 容器启停/删除用 start_container / stop_container / remove_container（会确认）。shell_run=注入给人看（pip/下载/训练）；shell_probe=无头只读短探针；看可见终端输出用 get_shell_output 按需分页；会话已结束才用 terminal_reconnect，运行中不要重连。\n")
 	b.WriteString("- 资产落盘：HTTP→save_http_request+save_http_environment；SSH→save_ssh_host/save_ssh_forward；库→save_connection；日志→save_log_source；Docker→save_docker_context。\n")
 	out := b.String()
 	if utf8.RuneCountInString(out) > maxSnapshotRunes {

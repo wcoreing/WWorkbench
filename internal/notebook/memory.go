@@ -16,7 +16,6 @@ const (
 	// SeedMemoryNoteID 入门记忆笔记（相对工作区路径）。
 	SeedMemoryNoteID = MemoryGroupName + "/怎么用记忆区.md"
 
-	maxMemoryExcerptRunes = 160
 )
 
 // ContextHostIDs 从界面快照提取应匹配的 SSH/主机 id。
@@ -53,7 +52,7 @@ func ContextHostIDs(ctx model.AgentContextDO) []string {
 	return out
 }
 
-// FormatMemoryFeedforward 把匹配的记忆笔记写入 Agent 前馈（只列索引+短摘录，不全文）。
+// FormatMemoryFeedforward 把匹配的记忆笔记写入 Agent 前馈。只列标题、noteId 和路径约定，正文由 get_note 再读。
 func FormatMemoryFeedforward(notes []model.NoteSummaryDO, contents map[string]string) string {
 	if len(notes) == 0 {
 		return ""
@@ -78,36 +77,9 @@ func FormatMemoryFeedforward(notes []model.NoteSummaryDO, contents map[string]st
 					fmt.Fprintf(&b, "    remote=`%s`\n", rp)
 				}
 			}
-			if ex := memoryExcerpt(c); ex != "" {
-				fmt.Fprintf(&b, "    摘录：%s\n", ex)
-			}
 		}
 	}
 	return b.String()
-}
-
-func memoryExcerpt(content string) string {
-	_, body, has := splitFrontmatter(content)
-	text := content
-	if has {
-		text = body
-	}
-	text = strings.TrimSpace(text)
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	lines := strings.Split(text, "\n")
-	var parts []string
-	for _, ln := range lines {
-		ln = strings.TrimSpace(ln)
-		if ln == "" || strings.HasPrefix(ln, "#") || strings.HasPrefix(ln, "<!--") {
-			continue
-		}
-		parts = append(parts, ln)
-		if len(parts) >= 2 {
-			break
-		}
-	}
-	joined := strings.Join(parts, " ")
-	return trimRunes(joined, maxMemoryExcerptRunes)
 }
 
 func trimRunes(s string, max int) string {

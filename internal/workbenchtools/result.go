@@ -1,12 +1,17 @@
 package workbenchtools
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // ToolResult 工具执行统一结果（Agent / 未来 MCP 共用）。
 type ToolResult struct {
 	OK             bool            `json:"ok"`
 	Data           json.RawMessage `json:"data,omitempty"`
 	Error          string          `json:"error,omitempty"`
+	Input          string          `json:"input,omitempty"`
+	Hint           string          `json:"hint,omitempty"`
 	NeedsConfirm   bool            `json:"needsConfirm,omitempty"`
 	NeedsChoice    bool            `json:"needsChoice,omitempty"`
 	PendingID      string          `json:"pendingId,omitempty"`
@@ -22,6 +27,16 @@ func OKData(v interface{}) ToolResult {
 // Fail 构造失败结果。
 func Fail(msg string) ToolResult {
 	return ToolResult{OK: false, Error: msg}
+}
+
+// FailGuide 失败结果带入参回显和下一步。模型据此改动作，而不是换参数重试。
+func FailGuide(reason, input, hint string) ToolResult {
+	return ToolResult{
+		OK:    false,
+		Error: strings.TrimSpace(reason),
+		Input: strings.TrimSpace(input),
+		Hint:  strings.TrimSpace(hint),
+	}
 }
 
 // Confirm 构造待确认结果。

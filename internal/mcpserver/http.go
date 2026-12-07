@@ -31,7 +31,7 @@ const WorkbenchMCPInstructions = `WWorkbench MCP：工作台能力面（按「AI
 - 【备份】host_health_scan(sshHostId, workDir) → 用户勾选后 ensure_host_backup_policies(findingIds)；或 save_backup_policy → run_backup 无头。禁止全盘扫、禁止默认全选。
 - 参数=schema 顶层字段（勿再包 {"arguments":…}）。
 - 危险写操作只在确认弹窗拍板（产品标签+账本+命令）。含：SQL/容器/插件/run_backup，以及**远端** shell_run 风险命令。**本机 localShell 非硬风险免确认**（仍可 update_skill / Episode 沉淀）；数据硬风险不可免。远端软文件写：终端右键目录护照可免。确认后：rsync 自动 exclude；写前备份。勿解析 ww_confirm 文本。
-- 能解析到 SSH 的操作会先打开/聚焦对应终端 + 状态栏。本机 shell_run 须带 workDir=工作区根（多项目隔离标签；忙碌则新开）。shell_run 返回 updatedAt → 立刻 get_shell_output(waitMs, afterUpdatedAt)。shell_probe=无头只读短探针。断线先 terminal_reconnect。
+- 能解析到 SSH 的操作会先打开/聚焦对应终端 + 状态栏。本机 shell_run 须带 workDir=工作区根（多项目隔离标签；忙碌则新开）。shell_run 返回 updatedAt → 立刻 get_shell_output(waitMs, afterUpdatedAt)。shell_probe=无头只读短探针。只有会话已结束才 terminal_reconnect；仍在运行不要重连。
 - 教人信封（全域）：工具失败/里程碑成功可能带 teach、suggestedSkill；经验入 Episode，收口一张成长卡；Agent 须转述 teach，人已点过则勿重复追问。云：get_ecs_monitor / sync_ssh_security_group / configure_ssh_sg_sync。细则 get_agent_rules(domain=cloud|browser|desktop)。
 - 容器启停删用 start/stop/remove_container（默认权限关，用时打开），勿用 shell_probe 跑 docker rm。
 - 词典：任务=目标；账本=thought+op→log.md；Skill=任意目录 SKILL.md。对外只认 list/get/update/run/distill_skill。闭环：接目标→task_record/browser_*→update_skill。样板 get_skill(wwb-skill-standard)。

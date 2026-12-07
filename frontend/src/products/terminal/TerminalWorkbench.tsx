@@ -53,6 +53,7 @@ import { TerminalSplitView } from '../../features/terminal/TerminalSplitView'
 import { TerminalTabStatusPane } from '../../features/terminal/TerminalTabStatusPane'
 import { ECSMonitorBar } from '../../features/terminal/ECSMonitorBar'
 import { focusTerminalSession } from '../../features/terminal/terminalFocus'
+import { isTerminalSessionEnded } from '../../api/terminalEvents'
 import { encodeTerminalInject, isSessionShellIdle } from '../../features/terminal/terminalClipboard'
 import { pickAgentTerminalTab, type AgentTabDecision } from './pickAgentTerminalTab'
 import { useScrollActiveTabIntoView } from '../../hooks/useScrollActiveTabIntoView'
@@ -64,7 +65,6 @@ import {
   createLeaf,
   findPane,
   firstLeafId,
-  replaceSessionIds,
   splitPane,
   type PaneLayout,
 } from '../../features/terminal/terminalLayout'
@@ -133,6 +133,12 @@ function basenameWorkDir(workDir: string): string {
 /** isLiveSessionId 是否为已建立的后端会话。 */
 function isLiveSessionId(sessionId: string): boolean {
   return !sessionId.startsWith('pending-')
+}
+
+/** sessionClosedError 写入或等待失败是因为 PTY 已经没了。提示符未到不算关闭。 */
+function sessionClosedError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? '')
+  return /已关闭|SESSION_CLOSED|会话不存在/i.test(msg)
 }
 
 const MAX_PANES = 4
@@ -437,47 +443,49 @@ export function TerminalWorkbench() {
     )
   }
 
-  /** writeInitialCommand 等到交互提示符后再写入。登录脚本期间不注入。成功 true。 */
-  const writeInitialCommand = async (sessionId: string, command?: string): Promise<boolean> => {
-    if (!command?.trim()) return true
+  /** writeInitialCommand 等到交互提示符后再写入。未到提示符是 busy，不表示会话已死。 */
+  const writeInitialCommand = async (
+    sessionId: string,
+    command?: string,
+  ): Promise<'ok' | 'busy' | 'closed'> => {
+    if (!command?.trim()) return 'ok'
     let ready = false
     try {
       ready = await api.waitTerminalPrompt(sessionId, 12_000)
-    } catch {
-      return false
+    } catch (e) {
+      return sessionClosedError(e) ? 'closed' : 'busy'
     }
-    if (!ready) return false
+    if (!ready) return 'busy'
     const data = encodeTerminalInject(command)
     for (let i = 0; i < 3; i++) {
       try {
         await api.writeTerminal(sessionId, data)
-        return true
-      } catch {
+        return 'ok'
+      } catch (e) {
+        if (sessionClosedError(e)) return 'closed'
         await new Promise((r) => setTimeout(r, 200))
       }
     }
-    return false
+    return 'busy'
   }
 
-  /** injectIntoTab 向已有标签注入命令；写入失败则重连后再写一次。 */
+  /** injectIntoTab 向已有标签注入命令。只有 PTY 已关闭才重连，执行中绝不关掉。 */
   const injectIntoTab = async (tabId: string, initialCommand?: string) => {
     if (!initialCommand?.trim()) return
     const tab0 = tabsRef.current.find((t) => t.id === tabId)
     const sid0 = tab0 ? firstSessionId(tab0.layout) : ''
-    if (sid0 && (await writeInitialCommand(sid0, initialCommand))) {
+    const first = sid0 ? await writeInitialCommand(sid0, initialCommand) : 'closed'
+    if (first === 'ok') {
       setStatusMessage(t('terminal.cmdExecuted'))
       return
     }
-    // 僵死会话：MCP 确认后常见——UI 仍显示 ready，但 write 失败
-    setStatusMessage(t('terminal.reconnecting', { name: tab0?.title || '' }))
-    await reconnectTab(tabId)
-    const tab1 = tabsRef.current.find((t) => t.id === tabId)
-    const sid1 = tab1 ? firstSessionId(tab1.layout) : ''
-    if (sid1 && (await writeInitialCommand(sid1, initialCommand))) {
-      setStatusMessage(t('terminal.cmdExecuted'))
+    if (first === 'busy') {
+      setStatusMessage(t('terminal.injectBusy'))
       return
     }
-    setStatusMessage(t('terminal.cmdInjectFailed'))
+    // 旧 PTY 已结束：另开标签执行，不换掉当前画面，也不出现「已重新连接」。
+    if (tab0) await openFreshTab(tab0, initialCommand)
+    else setStatusMessage(t('terminal.cmdInjectFailed'))
   }
 
   /** tabIdle 已连通且画面像停在提示符。无会话尾部时视为可注入。 */
@@ -627,7 +635,7 @@ export function TerminalWorkbench() {
         }
       }
       const wrote = await writeInitialCommand(info.sessionId, cmd)
-      if (!wrote && cmd?.trim()) setStatusMessage(t('terminal.cmdInjectFailed'))
+      if (wrote !== 'ok' && cmd?.trim()) setStatusMessage(t('terminal.cmdInjectFailed'))
     } catch (e) {
       const message = (e as Error).message
       if (!tabsRef.current.some((t) => t.id === tabId)) return
@@ -661,19 +669,6 @@ export function TerminalWorkbench() {
     return t('terminal.connectedCold', { title, ms: info.dialMs })
   }
 
-  const openSessionForTab = async (tab: TerminalTab): Promise<string> => {
-    if (tab.kind === 'local') {
-      const info = await api.openLocalTerminal(120, 32)
-      return info.sessionId
-    }
-    const host = await resolveHost(tab.hostId)
-    if (host.kind === 'docker' && host.running === false) {
-      throw new Error(t('terminal.containerStoppedHint', { name: host.name }))
-    }
-    const info = await openRemoteSession(host)
-    return info.sessionId
-  }
-
   const connectHost = async (host: ShellHost, initialCommand?: string, titleOverride?: string) => {
     if (host.kind === 'docker' && host.running === false) {
       setStatusMessage(t('terminal.containerStoppedHint', { name: host.name }))
@@ -699,7 +694,7 @@ export function TerminalWorkbench() {
       activateTab(tabId, { sessionId: info.sessionId, title: info.title || title })
       setStatusMessage(connectedStatus(info.title || title, info))
       const wrote = await writeInitialCommand(info.sessionId, initialCommand)
-      if (!wrote && initialCommand?.trim()) setStatusMessage(t('terminal.cmdInjectFailed'))
+      if (wrote !== 'ok' && initialCommand?.trim()) setStatusMessage(t('terminal.cmdInjectFailed'))
     } catch (e) {
       const message = (e as Error).message
       if (!tabsRef.current.some((t) => t.id === tabId)) return
@@ -747,43 +742,33 @@ export function TerminalWorkbench() {
     }
   }
 
-  /** reconnectTab 关闭并重开会话，保留分屏布局。 */
+  /** openFreshTab 另开一条终端。不关闭、不替换当前标签里的会话。 */
+  const openFreshTab = async (tab: TerminalTab, initialCommand?: string) => {
+    if (tab.kind === 'local') {
+      await connectLocal(initialCommand, { workDir: tab.workDir, title: tab.title })
+      return
+    }
+    const host = tab.connectHost ?? (await resolveHost(tab.hostId))
+    await connectHost(host, initialCommand, tab.title)
+  }
+
+  /** reconnectTab 只在会话已经结束时另开标签。执行中的 PTY 不关闭、不换画面。 */
   const reconnectTab = async (tabId: string) => {
     if (reconnectingTabId) return
-    const tab = tabs.find((t) => t.id === tabId)
+    const tab = tabsRef.current.find((t) => t.id === tabId)
     if (!tab) return
     if (tab.connectState === 'failed') {
       await retryTabConnect(tabId)
       return
     }
-    if (tab.connectState !== 'ready') return
-
+    const ids = collectSessionIds(tab.layout).filter(isLiveSessionId)
+    if (ids.length === 0 || ids.some((id) => !isTerminalSessionEnded(id))) {
+      setStatusMessage(t('terminal.injectBusy'))
+      return
+    }
     setReconnectingTabId(tabId)
-    setActiveTabId(tabId)
-    setStatusMessage(t('terminal.reconnecting', { name: tab.title }))
     try {
-      await closeSessions(collectSessionIds(tab.layout))
-      const paneCount = countLeaves(tab.layout)
-      const newSessionIds: string[] = []
-      for (let i = 0; i < paneCount; i++) {
-        newSessionIds.push(await openSessionForTab(tab))
-      }
-      const newLayout = replaceSessionIds(tab.layout, newSessionIds)
-      setTabs((prev) =>
-        prev.map((t) =>
-          t.id === tabId
-            ? {
-                ...t,
-                layout: newLayout,
-                activePaneId: firstLeafId(newLayout),
-                connectState: 'ready' as const,
-                connectError: undefined,
-              }
-            : t,
-        ),
-      )
-      setActiveTabId(tabId)
-      setStatusMessage(t('terminal.reconnected', { name: tab.title }))
+      await openFreshTab(tab)
     } catch (e) {
       setStatusMessage((e as Error).message)
     } finally {

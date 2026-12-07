@@ -220,10 +220,6 @@ export function TerminalPane({ sessionId, hostId = '', active, focused = false, 
     if (!term || !fit || !el) return
 
     let disposed = false
-    const prev = boundSessionRef.current
-    if (prev && prev !== sessionId) {
-      term.writeln(`\r\n\x1b[32m[${tRef.current('terminal.sessionReconnected')}]\x1b[0m`)
-    }
     boundSessionRef.current = sessionId
 
     const copyOut = async () => {

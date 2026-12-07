@@ -10,7 +10,7 @@ import (
 )
 
 // AgentRulesVersion 规则文本版本（与 App 版本可不同步，规则变更时递增）。
-const AgentRulesVersion = "2026.11.29i"
+const AgentRulesVersion = "2026.12.05b"
 
 const agentRulesAckTTL = 2 * time.Hour
 
@@ -67,7 +67,8 @@ const AgentRulesText = `WWorkbench 外置 Agent 系统约束（必须遵守）
 - 终端、日志、超长文件超限时：定位头 + 尾部。侧栏全文是 resource#N，跨轮 recall_resource。可见终端用 get_shell_output 翻页。shell_probe 中间不保留。
 - learningDigest.version 覆盖经验、信任、未收口回合和 context_bill 的 pin/focus。已持有该版本时，get_workbench_context / open_project_stage 传 sinceVersion=version，返回 unchanged，不再展开正文。
 - context_bill：pin 钉约束（下一轮 digest 带回）；aside 旁问只记账、正文不进模型；set_focus / clear_focus 管当前焦点，清焦点保留 pin。
-- 侧栏历史里工具正文合计过大时，较早结果收成〔已折叠〕指针，并要求重读 Skill 与涉及文件。不要把折叠正文当原文。
+- 侧栏历史里工具正文合计过大时，较早结果收成〔已折叠〕指针。折叠说明附在当轮消息末尾，不写进系统提示词；其中包含已排除的失败。不要把折叠正文当原文。重读 Skill 与涉及文件。
+- 主机记忆前馈只有标题、noteId 和路径约定。没有匹配就空着。动手前 get_note 读全文。
 
 ## 0f. 任务板
 - 未收口 Episode 同时是任务。板上四态：执行中、等待回答、等待审查、受阻。进度看任务，不靠对话位置。
@@ -103,7 +104,7 @@ const AgentRulesText = `WWorkbench 外置 Agent 系统约束（必须遵守）
 - 短命令 waitMs 用 3000～8000；长任务再用 15000～30000（勿默认 90s）。已有新输出会立刻返回（waitedMs 为真实耗时）；勿省略 afterUpdatedAt，否则可能空等到超时。
 - **禁止空等**：正文已含 built in / EXIT:0 / 已回到 shell 提示符（如 user@host %）时，不要再用大 waitMs 以「同一水位」再挂起；直接读当前页判断完成。水位已追上且停在提示符时，工作台最多再空等约 2s 即返回 timedOut。
 - shell_probe = 无头只读短探针，禁止改机器；看磁盘文件用 cat，不要 sed/awk 改文件。
-- 终端断开或「会话已结束」时先 terminal_reconnect，再 shell_run / get_shell_output。
+- 只有「会话已结束」或 get_shell_output 报会话已关闭时才 terminal_reconnect（带 sessionId）。会话仍在运行时工具返回 reconnected=false，不会关掉 PTY；看不到输出用 get_shell_output，禁止为了等结果而重连。
 - 问终端输出用 get_shell_output（分页；offsetFromEnd=0 最新页）。
 
 ## 4. 数据文件三层防护（血泪教训：rsync 整目录盖掉线上 *.db）

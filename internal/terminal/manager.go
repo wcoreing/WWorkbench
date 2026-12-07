@@ -313,6 +313,18 @@ func (m *Manager) CloseAll() {
 	}
 }
 
+// Alive 会话仍在管理器里（PTY 读循环未结束）。重连不得关掉这种会话。
+func (m *Manager) Alive(sessionID string) bool {
+	sessionID = strings.TrimSpace(sessionID)
+	if m == nil || sessionID == "" {
+		return false
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	_, ok := m.sessions[sessionID]
+	return ok
+}
+
 // get 获取终端会话。
 func (m *Manager) get(sessionID string) (*Session, error) {
 	m.mu.RLock()

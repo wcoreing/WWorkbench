@@ -78,10 +78,10 @@ func (g *workbenchGuest) Run(ctx context.Context, in guest.Input) (string, error
 		folded, foldNote := compactHistoryForModel(all, g.r.threadSkillIDs(g.threadID))
 		bounded := history.BuildForModel(folded, history.DefaultBudget(), true)
 		sys := g.r.systemPrompt(g.mode)
-		if foldNote != "" {
-			sys += "\n\n" + foldNote
-		}
 		msgs := historyToSchema(g.r.harness.Root, sys, bounded, lastUser)
+		if foldNote != "" {
+			msgs = append(msgs, guest.UserMessage(foldNote, nil))
+		}
 		hadMedia := schemaHasUserMedia(msgs)
 		out, err := g.r.harness.Complete(ctx, g.cm, msgs, toolInfos)
 		if err != nil {

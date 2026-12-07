@@ -49,7 +49,7 @@ func compactHistoryForModel(msgs []history.Msg, skillIDs []string) ([]history.Ms
 	for _, i := range cut {
 		out[i].Content = passportTool(out, i)
 	}
-	return out, foldNote(msgs, skillIDs)
+	return out, foldNote(msgs, skillIDs, cut)
 }
 
 func passportTool(msgs []history.Msg, i int) string {
@@ -99,7 +99,7 @@ func resourceIDFrom(m history.Msg) string {
 	return ""
 }
 
-func foldNote(msgs []history.Msg, skillIDs []string) string {
+func foldNote(msgs []history.Msg, skillIDs []string, cut []int) string {
 	goal := ""
 	for _, m := range msgs {
 		if m.Role != "user" {
@@ -135,7 +135,49 @@ func foldNote(msgs []history.Msg, skillIDs []string) string {
 	} else {
 		b.WriteString("\n请 get_skill 重读项目 Skill。")
 	}
+	if rejected := rejectedReasons(msgs, cut); rejected != "" {
+		b.WriteString("\n已排除：")
+		b.WriteString(rejected)
+		b.WriteString("。不要换参数把这些失败再试一遍。")
+	}
 	return b.String()
+}
+
+func rejectedReasons(msgs []history.Msg, cut []int) string {
+	var lines []string
+	for _, i := range cut {
+		if i < 0 || i >= len(msgs) || msgs[i].Role != "tool" {
+			continue
+		}
+		errText := toolErrorText(msgs[i].Content)
+		if errText == "" {
+			continue
+		}
+		lines = append(lines, toolNameAt(msgs, i)+"："+clipRunes(errText, 80))
+		if len(lines) >= 5 {
+			break
+		}
+	}
+	return strings.Join(lines, "；")
+}
+
+func toolErrorText(content string) string {
+	i := strings.Index(content, "{")
+	j := strings.LastIndex(content, "}")
+	if i < 0 || j <= i {
+		return ""
+	}
+	raw := content[i : j+1]
+	if !strings.Contains(raw, `"ok":false`) && !strings.Contains(raw, `"ok": false`) {
+		return ""
+	}
+	var probe struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal([]byte(raw), &probe) != nil {
+		return ""
+	}
+	return strings.TrimSpace(probe.Error)
 }
 
 func filePaths(msgs []history.Msg) []string {
